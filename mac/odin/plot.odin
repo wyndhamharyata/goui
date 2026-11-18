@@ -10,7 +10,7 @@ import "thor/ui"
 
 PLOT_MIN_DB :: -15.0
 PLOT_MAX_DB :: 15.0
-PLOT_CURVE_POINT_COUNT :: 240
+PLOT_CURVE_POINT_COUNT :: 480
 PLOT_POINT_RADIUS_PT :: 9.0
 PLOT_POINT_HIT_PT :: 14.0
 Q_HANDLE_HALF_WIDTH_PT :: 34.0
@@ -72,7 +72,6 @@ build_plot :: proc() {
 	handle_plot_input(plot)
 
 	if ui.scope(plot) {
-		build_plot_curve(plot)
 		build_plot_labels(plot)
 	}
 
@@ -134,51 +133,6 @@ build_plot_samples :: proc(paint: ^Plot_Paint) {
 }
 
 // The curve as short floating segments, drawn in the UI's own coordinates.
-build_plot_curve :: proc(plot: ^ui.Box) {
-	size := plot.size
-	if size.x <= 0 || size.y <= 0 do return
-
-	played := list_played_bands(&config)
-	start_y := f32(-1)
-	previous_x := f32(0)
-	previous_y := f32(0)
-
-	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
-		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
-		frequency_hz := ZOOM_RANGES_HZ[int(plot_state.zoom)][0] * math.pow(
-			ZOOM_RANGES_HZ[int(plot_state.zoom)][1] / ZOOM_RANGES_HZ[int(plot_state.zoom)][0],
-			f64(share),
-		)
-		db := response_db_at(played, frequency_hz)
-		x := share * size.x
-		y := (1 - f32((db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))) * size.y
-
-		if start_y < 0 {
-			start_y = y
-			previous_x = x
-			previous_y = y
-			continue
-		}
-
-		top := min(y, previous_y)
-		height := max(abs(y - previous_y), 2)
-		ui.box(
-			fmt.tprintf("curve_%d", index),
-			{
-				flags         = {.Floating},
-				pos           = {previous_x - 1, top - 1},
-				width         = ui.points(x - previous_x + 2),
-				height        = ui.points(height + 2),
-				bg            = kit.colors.primary,
-				corner_radius = 1,
-				pointer       = .Passive,
-			},
-		)
-		previous_x = x
-		previous_y = y
-	}
-}
-
 // The axis labels and the point numbers sit over the curve as floating text boxes.
 build_plot_labels :: proc(plot: ^ui.Box) {
 	size := plot.size
@@ -187,7 +141,7 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 	db_ticks := [5]f64{-12, -6, 0, 6, 12}
 	for db in db_ticks {
 		share := f32((db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
-		y := (1 - share) * size.y - 6
+		y := clamp((1 - share) * size.y - 6, 4, size.y - 22)
 		text := "0" if db == 0 else fmt.tprintf("%+.0f", db)
 		ui.box(
 			"",
@@ -292,38 +246,53 @@ draw_grid :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 }
 
 draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
+	// A column per sample joins its neighbour, so the curve needs no rotated instance.
 	curve_color := kit.with_opacity(kit.colors.primary, opacity)
 	halo := [4]f32{0.0, 0.0, 0.0, 0.5 * opacity}
-	thickness := ui.to_px(2)
-	halo_thickness := ui.to_px(3.5)
+	column_width := (rect_px.z - rect_px.x) / f32(PLOT_CURVE_POINT_COUNT - 1) + 1
+	previous_y := to_db_px(paint.samples_db[0], rect_px)
 
-	previous: [2]f32
-	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
+	for index in 1 ..< PLOT_CURVE_POINT_COUNT {
 		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
 		x := rect_px.x + share * (rect_px.z - rect_px.x)
 		y := to_db_px(paint.samples_db[index], rect_px)
-		point := [2]f32{x, y}
+		top := min(previous_y, y)
+		bottom := max(previous_y, y)
+		// A flat or near-flat stretch still draws a line two pixels tall.
+		if bottom - top < ui.to_px(2) do bottom = top + ui.to_px(2)
+		previous_y = y
 
-		if index > 0 {
-			push_line(previous, point, halo_thickness, halo, clip_px)
-			push_line(previous, point, thickness, curve_color, clip_px)
-		}
-		previous = point
+		render.push(
+			{
+				rect = {x - column_width, top - 1, x + 1, bottom + 1},
+				color = halo,
+				corner_radius = {1, 1, 1, 1},
+				clip = clip_px,
+			},
+		)
+		render.push(
+			{
+				rect = {x - column_width, top, x, bottom},
+				color = curve_color,
+				corner_radius = {1, 1, 1, 1},
+				clip = clip_px,
+			},
+		)
 	}
 }
 
 // The summed gain of the played bands at one frequency, in dB.
 response_db_at :: proc(bands: []engine.Band, frequency_hz: f64) -> f64 {
 	total := 0.0
-	frequency := frequency_hz
-	magnitude: f64
+	frequencies := [1]f64{frequency_hz}
+	magnitudes := [1]f64{}
 
 	for band in bands {
 		render_band, ok, _ := engine.to_render_band(band)
 		if !ok do continue
 
-		engine.render_band_response(render_band, 48_000, {frequency}, {magnitude})
-		total += 20 * math.log10(max(magnitude, 1e-9))
+		engine.render_band_response(render_band, 48_000, frequencies[:], magnitudes[:])
+		total += 20 * math.log10(max(magnitudes[0], 1e-9))
 	}
 
 	return total

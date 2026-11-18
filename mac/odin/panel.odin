@@ -39,7 +39,7 @@ build_panel :: proc() {
 
 		build_tab_row()
 
-		if ui.col("tab_content", {width = ui.fill(), height = ui.fill(), flags = {.Scroll, .Clip}, padding = {0, 0, 0, 10}}) {
+		if ui.col("tab_content", {width = ui.fill(), height = ui.fill(), flags = {.Scroll, .Clip}, padding = {0, 0, 0, 24}}) {
 			ui.current_parent().label = "Tab content"
 
 			switch state.tab {

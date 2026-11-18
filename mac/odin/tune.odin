@@ -74,7 +74,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			width = ui.fill(),
 			height = ui.points(TUNE_ROW_HEIGHT_PT),
 			pointer = .Click,
-			padding = {8, 0, 8, 0},
+			padding = {12, 0, 12, 0},
 			bg = {1, 1, 1, 0.10} if is_chosen else {},
 			corner_radius = 4,
 		},
