@@ -419,6 +419,75 @@ build_presets_page :: proc(role: Layer_Role) {
 			build_preset_row(role, index)
 		}
 	}
+
+	if role != .Headphone do return
+
+	kit.divider()
+	build_starter_rows()
+}
+
+STARTER_NAMES := [4]string{"Flat", "Warm", "Clear vocals", "Night listening"}
+
+// The four simple sounds that come with goui, for a headphone AutoEQ does not list.
+starter_bands :: proc(name: string) -> [dynamic]Band {
+	bands := make([dynamic]Band, 0, 2)
+
+	switch name {
+	case "Warm":
+		append(&bands, Band{on = true, type = .Low_Shelf, frequency_hz = 120, gain_db = 3, q = BUTTERWORTH_Q})
+		append(&bands, Band{on = true, type = .High_Shelf, frequency_hz = 8000, gain_db = -2, q = BUTTERWORTH_Q})
+	case "Clear vocals":
+		append(&bands, Band{on = true, type = .Peak, frequency_hz = 2500, gain_db = 3, q = 1})
+	case "Night listening":
+		append(&bands, Band{on = true, type = .Low_Shelf, frequency_hz = 100, gain_db = -3, q = BUTTERWORTH_Q})
+		append(&bands, Band{on = true, type = .High_Shelf, frequency_hz = 6000, gain_db = -3, q = BUTTERWORTH_Q})
+	}
+
+	return bands
+}
+
+BUTTERWORTH_Q :: 0.71
+
+is_starter_playing :: proc(name: string) -> bool {
+	slot := &config.layers[0]
+
+	return slot.has_layer && slot.layer.on && slot.layer.source == LAYER_SOURCE_STARTER && slot.layer.name == name
+}
+
+apply_starter :: proc(name: string) {
+	slot := &config.layers[0]
+	slot.has_layer = true
+	slot.layer.on = true
+	slot.layer.source = LAYER_SOURCE_STARTER
+	slot.layer.name = name
+	slot.layer.is_edited = false
+	delete(slot.layer.bands)
+	slot.layer.bands = starter_bands(name)
+
+	drop_band_choice()
+	mark_playback_changed()
+}
+
+build_starter_rows :: proc() {
+	if ui.col("starter_rows", {width = ui.fill(), gap = 0}) {
+		for name, index in STARTER_NAMES {
+			id := fmt.tprintf("starter_%d", index)
+			library.row_pick = ""
+
+			if kit.list_row(id, &library.row_pick, name, is_label_hidden = true, style = {height = ui.points(LIBRARY_ROW_HEIGHT_PT)}) {
+				is_picked := library.row_pick == id
+
+				if is_starter_playing(name) {
+					kit.icon_box("checkmark", 12, kit.colors.primary, {width = ui.points(16)})
+				} else {
+					ui.box("", {width = ui.points(16)})
+				}
+				kit.text(name, width = ui.fill())
+
+				if is_picked do apply_starter(name)
+			}
+		}
+	}
 }
 
 build_preset_save_button :: proc(role: Layer_Role) {

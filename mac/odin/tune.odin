@@ -152,8 +152,8 @@ build_chosen_band_box :: proc() {
 		"chosen_band",
 		{
 			width = ui.fill(),
-			gap = 8,
-			padding = {12, 8, 12, 8},
+			gap = 4,
+			padding = {10, 4, 10, 4},
 			bg = {1, 1, 1, 0.07},
 			corner_radius = 8,
 		},

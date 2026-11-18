@@ -9,7 +9,7 @@ import "thor/ui"
 
 SLIDER_LABEL_WIDTH_PT :: 64.0
 SLIDER_VALUE_WIDTH_PT :: 62.0
-SLIDER_ROW_HEIGHT_PT :: 28.0
+SLIDER_ROW_HEIGHT_PT :: 26.0
 SLIDER_HEIGHT_PT :: 20.0
 SLIDER_KNOB_PT :: 16.0
 SLIDER_TRACK_HEIGHT_PT :: 4.0
@@ -59,7 +59,7 @@ build_layer_chain_row :: proc(role: Layer_Role) {
 
 	if ui.row(
 		fmt.tprintf("chain_%d", int(role)),
-		{width = ui.fill(), height = ui.points(28), align = .Center, gap = 8, padding = {12, 0, 12, 0}},
+		{width = ui.fill(), height = ui.points(26), align = .Center, gap = 8, padding = {12, 0, 12, 0}},
 	) {
 		on := kit.toggle(fmt.tprintf("chain_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
 		if on.is_changed do mark_sound_dirty()
@@ -85,7 +85,7 @@ build_sliders :: proc() {
 	played := list_played_bands(&config)
 	if config.auto_preamp do config.preamp_db = f32(engine.auto_preamp_db(played))
 
-	if ui.col("sliders", {width = ui.fill(), gap = 2, padding = {12, 2, 12, 6}}) {
+	if ui.col("sliders", {width = ui.fill(), gap = 2, padding = {12, 0, 12, 4}}) {
 		track := build_db_slider("bass", &config.sliders.bass_db, "Bass", SLIDER_RANGE_DB)
 		if track.is_changed do mark_playback_changed()
 		track = build_db_slider("vocals", &config.sliders.vocals_db, "Vocals", SLIDER_RANGE_DB)

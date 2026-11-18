@@ -156,7 +156,7 @@ to_plot_height :: proc() -> f32 {
 }
 
 build_tab_content :: proc() {
-	if ui.col("tab_content", {width = ui.fill(), height = ui.fill(), flags = {.Scroll, .Clip}, padding = {0, 0, 0, 24}}) {
+	if ui.col("tab_content", {width = ui.fill(), height = ui.fill(), flags = {.Scroll, .Clip}, padding = {0, 0, 0, 16}}) {
 		ui.current_parent().label = "Tab content"
 
 		switch state.tab {
@@ -183,13 +183,13 @@ build_wide_pane :: proc(id, title: string, build: proc(), weight: f32) {
 	style := ui.Style {
 		width   = ui.fill(weight),
 		height  = ui.fill(),
-		gap     = 4,
+		gap     = 2,
 		flags   = {.Scroll, .Clip},
-		padding = {0, 0, 16, 24},
+		padding = {0, 0, 16, 16},
 	}
 	if ui.col(fmt.tprintf("pane_%s", id), style) {
 		ui.current_parent().label = fmt.tprintf("%s column", title)
-		if ui.row(fmt.tprintf("pane_head_%s", id), {width = ui.fill(), height = ui.points(22), align = .Center, padding = {12, 0, 12, 0}}) {
+		if ui.row(fmt.tprintf("pane_head_%s", id), {width = ui.fill(), height = ui.points(20), align = .Center, padding = {12, 0, 12, 0}}) {
 			kit.text(title, weight = .Semibold)
 		}
 

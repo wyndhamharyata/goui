@@ -185,6 +185,10 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 		)
 	}
 
+	// Two bands near the same place would print their numbers on top of each other.
+	placed: [32][2]f32
+	placed_count := 0
+
 	band_number := 0
 	for role in LAYER_ROLES {
 		slot := &config.layers[int(role)]
@@ -195,7 +199,20 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 			share := f32(math.ln(band.frequency_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
 			x := clamp(share * size.x, 12, size.x - 12)
 			share_db := f32((band.gain_db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
-			y := clamp((1 - share_db) * size.y, 8, size.y - 8)
+			y := clamp((1 - share_db) * size.y, 22, size.y - 8)
+
+			for previous in placed[:placed_count] {
+				is_crowded := abs(x - previous.x) < 12 && abs(y - previous.y) < 12
+				if is_crowded do y = max(previous.y - 11, 8)
+			}
+			if placed_count < len(placed) {
+				placed[placed_count] = {x, y}
+				placed_count += 1
+			}
+
+			number_color := kit.colors.base_content
+			if !slot.layer.on || !band.on do number_color = kit.with_opacity(kit.colors.base_content, 0.45)
+
 			ui.box(
 				"",
 				{
@@ -204,6 +221,7 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 					width       = ui.points(24),
 					font_family = .Mono,
 					font_size   = 9,
+					text_color  = number_color,
 					text_align  = .Center,
 				},
 				fmt.tprintf("%d", band_number),
@@ -348,6 +366,9 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 		slot := &config.layers[int(role)]
 		if !slot.has_layer do continue
 
+		point_opacity := opacity
+		if !slot.layer.on do point_opacity *= 0.45
+
 		for band, index in slot.layer.bands {
 			x := to_frequency_px(band.frequency_hz, rect_px, range_hz)
 			y := to_db_px(band.gain_db, rect_px)
@@ -356,11 +377,12 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 			is_chosen := ref == state.chosen_band
 			type_color := band_type_color(band.type)
 			ring := {1, 1, 1, 0.9 * opacity} if is_chosen else kit.with_opacity(type_color, 0.95 * opacity)
+			band_opacity := point_opacity if band.on else point_opacity * 0.45
 
 			render.push(
 				{
 					rect = {x - radius, y - radius, x + radius, y + radius},
-					color = kit.with_opacity(type_color, 0.35 * opacity),
+					color = kit.with_opacity(type_color, 0.35 * band_opacity),
 					corner_radius = {radius, radius, radius, radius},
 					clip = clip_px,
 				},
@@ -368,7 +390,7 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 			render.push(
 				{
 					rect = {x - radius + 1, y - radius + 1, x + radius - 1, y + radius - 1},
-					color = type_color,
+					color = kit.with_opacity(type_color, band_opacity),
 					corner_radius = {radius, radius, radius, radius},
 					clip = clip_px,
 				},

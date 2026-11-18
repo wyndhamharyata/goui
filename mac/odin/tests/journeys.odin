@@ -162,3 +162,27 @@ pressing_a_set_plays_the_presets_and_sliders_it_names :: proc(t: ^testing.T) {
 	cheadphone_name, has_name := cheadphone_value["name"].(json.String)
 	testing.expect(t, has_name && string(cheadphone_name) == "Everyday", "the stored config does not hold the applied preset")
 }
+
+@(test)
+pressing_a_starter_sound_gives_the_headphone_a_low_shelf_and_a_high_shelf :: proc(t: ^testing.T) {
+	open_panel()
+	defer close_panel()
+
+	headless.click("Library")
+	headless.click("Headphone")
+	headless.click("starter_1")
+
+	sound := goui.to_sound()
+	defer delete(sound.bands)
+
+	has_low_shelf := false
+	has_high_shelf := false
+	for band in sound.bands {
+		if band.type == .Low_Shelf && band.frequency_hz == 120 && band.gain_db == 3 do has_low_shelf = true
+		if band.type == .High_Shelf && band.frequency_hz == 8000 && band.gain_db == -2 do has_high_shelf = true
+	}
+
+	testing.expect(t, has_low_shelf, "the starter sound's 120 Hz shelf is not in the played sound")
+	testing.expect(t, has_high_shelf, "the starter sound's 8 kHz shelf is not in the played sound")
+	testing.expect(t, goui.is_starter_playing("Warm"), "the starter sound does not read as playing")
+}
