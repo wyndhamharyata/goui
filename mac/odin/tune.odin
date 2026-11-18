@@ -170,9 +170,18 @@ build_layer_menu :: proc(role: Layer_Role) {
 	if state.tune_menu_role != role || !state.is_tune_menu_open do return
 	if !kit.menu(fmt.tprintf("layer_menu_%d", int(role)), &state.is_tune_menu_open, more.box, ui.points(190)) do return
 
+	save_pick := kit.menu_item("save_new", "Save as new")
 	copy_pick := kit.menu_item("copy_layer", "Copy AutoEQ text")
 	paste_pick := kit.menu_item("paste_layer", "Paste AutoEQ text")
 	import_pick := kit.menu_item("import_layer", "Import file")
+	if save_pick.is_activated {
+		state.tab = "library"
+		library.page = LIBRARY_PAGE_IDS[int(role) + 1]
+		library.is_naming_preset = true
+		library.naming_role = role
+		kit.focus_input(&library.preset_input)
+		mark_storage_dirty()
+	}
 	if copy_pick.is_activated do copy_layer_text(role)
 	if paste_pick.is_activated do paste_layer_text(role)
 	if import_pick.is_activated do import_layer_file(role)
