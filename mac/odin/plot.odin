@@ -209,13 +209,19 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 	}
 }
 
+// The plot is inset by 12 pt each side, so its width is the window less 24.
+plot_box_size :: proc() -> [2]f32 {
+	window := ui.window_size()
+
+	return {window.x - 24, PLOT_HEIGHT_PT}
+}
+
 // The bars behind the curve: the music at each pitch, dim enough to read the curve over.
 build_spectrum_bars_ui :: proc() {
 	if !spectrum.is_updated do return
 
-	window := ui.window_size()
-	size := [2]f32{window.x - 24, PLOT_HEIGHT_PT}
-	bar_color := kit.with_opacity(kit.colors.base_content, 0.26)
+	size := plot_box_size()
+	bar_color := kit.with_opacity(kit.colors.base_content, 0.18)
 	bar_count := len(spectrum.bars)
 
 	for bar in 0 ..< bar_count {

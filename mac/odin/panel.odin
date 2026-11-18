@@ -32,7 +32,7 @@ build_panel :: proc() {
 		build_header()
 		build_zoom_row()
 
-		area := ui.box("plot_area", {width = ui.fill(), height = ui.points(PLOT_HEIGHT_PT)})
+		area := ui.box("plot_area", {width = ui.fill(), height = ui.points(PLOT_HEIGHT_PT), padding = {12, 0, 12, 0}})
 		if ui.scope(area) {
 			build_plot()
 		}
