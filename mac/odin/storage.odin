@@ -59,6 +59,17 @@ Stored_Preset :: struct {
 	bands: []Stored_Band `json:"bands"`,
 }
 
+Stored_Sound :: struct {
+	enabled:   bool          `json:"enabled"`,
+	preamp_db: f32           `json:"preampDb"`,
+	bands:     []Stored_Band `json:"bands"`,
+}
+
+Stored_Config_File :: struct {
+	is_on: bool         `json:"isOn"`,
+	sound: Stored_Sound `json:"sound"`,
+}
+
 Stored_Set :: struct {
 	headphone: json.Value     `json:"headphone"`,
 	ear:       json.Value     `json:"ear"`,
@@ -105,7 +116,7 @@ load_storage :: proc() {
 	if ok {
 		defer json.destroy_value(parsed)
 
-		load_stored_config(root)
+		if !load_stored_config(root) do load_sound_fallback()
 		load_stored_presets(root)
 		load_stored_sets(root)
 
@@ -132,9 +143,9 @@ load_storage :: proc() {
 	last_save_tick = time.tick_now()
 }
 
-load_stored_config :: proc(root: json.Object) {
+load_stored_config :: proc(root: json.Object) -> bool {
 	stored: Stored_Config
-	if !read_object_into(root, "config", &stored) do return
+	if !read_object_into(root, "config", &stored) do return false
 
 	loaded := new_config()
 	loaded.preamp_db = f32(clamp(stored.preamp_db, engine.PREAMP_MIN_DB, engine.PREAMP_MAX_DB))
@@ -171,6 +182,31 @@ load_stored_config :: proc(root: json.Object) {
 
 	if !loaded.layers[0].has_layer do loaded.layers[0] = new_config().layers[0]
 	config = loaded
+
+	return true
+}
+
+// A sound file without the panel's storage: the played sound becomes the headphone layer.
+load_sound_fallback :: proc() {
+	path := support_file_path(CONFIG_FILE_NAME)
+	root, parsed, ok := read_json_object(path, context.allocator)
+	if !ok do return
+	defer json.destroy_value(parsed)
+
+	stored: Stored_Config_File
+	if !read_object_into(root, "sound", &stored.sound) do return
+
+	config.layers[0] = {
+		has_layer = true,
+		layer = {
+			on = true,
+			source = "Sound",
+			name = "Saved sound",
+			bands = to_bands(stored.sound.bands),
+		},
+	}
+	config.preamp_db = stored.sound.preamp_db
+	config.auto_preamp = false
 }
 
 load_stored_presets :: proc(root: json.Object) {

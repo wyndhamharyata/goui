@@ -316,15 +316,23 @@ draw_plot :: proc(box: ^ui.Box, rect_px, clip_px: [4]f32, opacity: f32) {
 	paint := cast(^Plot_Paint) box.data
 	range_hz := paint.range_hz
 
-	draw_grid(rect_px, clip_px, opacity, range_hz)
-	draw_spectrum(rect_px, clip_px, opacity)
-	draw_chosen_region(rect_px, clip_px, opacity, paint)
-	draw_curve(rect_px, clip_px, opacity, paint)
-	draw_region_labels(rect_px, clip_px, opacity, range_hz)
-	draw_points(rect_px, clip_px, opacity, range_hz)
+	// The curve and its points stay inside the plot, whatever the window clip gives.
+	plot_clip := [4]f32 {
+		max(clip_px.x, rect_px.x),
+		max(clip_px.y, rect_px.y),
+		min(clip_px.z, rect_px.z),
+		min(clip_px.w, rect_px.w),
+	}
+
+	draw_grid(rect_px, plot_clip, opacity, range_hz)
+	draw_spectrum(rect_px, plot_clip, opacity)
+	draw_chosen_region(rect_px, plot_clip, opacity, paint)
+	draw_curve(rect_px, plot_clip, opacity, paint)
+	draw_region_labels(rect_px, plot_clip, opacity, range_hz)
+	draw_points(rect_px, plot_clip, opacity, range_hz)
 
 	if state.has_chosen_band {
-		draw_q_handles(rect_px, clip_px, opacity, range_hz, state.chosen_band)
+		draw_q_handles(rect_px, plot_clip, opacity, range_hz, state.chosen_band)
 	}
 }
 
@@ -422,9 +430,9 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 		if !slot.layer.on do point_opacity *= 0.45
 
 		for band, index in slot.layer.bands {
-			x := to_frequency_px(band.frequency_hz, rect_px, range_hz)
-			y := to_db_px(band.gain_db, rect_px)
 			radius := ui.to_px(PLOT_POINT_RADIUS_PT)
+			x := clamp(to_frequency_px(band.frequency_hz, rect_px, range_hz), rect_px.x + radius, rect_px.z - radius)
+			y := clamp(to_db_px(band.gain_db, rect_px), rect_px.y + radius, rect_px.w - radius)
 			ref := Band_Ref{role, index}
 			is_chosen := ref == state.chosen_band
 			type_color := band_type_color(band.type)
@@ -466,9 +474,9 @@ draw_q_handles :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64,
 	band, ok := find_band(&config, ref)
 	if !ok || band.type != .Peak do return
 
-	x := to_frequency_px(band.frequency_hz, rect_px, range_hz)
-	y := to_db_px(band.gain_db, rect_px)
 	half := ui.to_px(Q_HANDLE_SIZE_PT) / 2
+	x := clamp(to_frequency_px(band.frequency_hz, rect_px, range_hz), rect_px.x + half, rect_px.z - half)
+	y := clamp(to_db_px(band.gain_db, rect_px), rect_px.y + half, rect_px.w - half)
 	offset := ui.to_px(Q_HANDLE_HALF_WIDTH_PT)
 	color := [4]f32{1, 1, 1, 0.9 * opacity}
 
