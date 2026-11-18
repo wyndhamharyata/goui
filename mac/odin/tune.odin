@@ -12,7 +12,9 @@ build_tune_tab :: proc() {
 		build_layer_table(role)
 	}
 
-	build_chosen_band_box()
+	if ui.col("chosen_holder", {width = ui.fill(), padding = {6, 0, 6, 0}}) {
+		build_chosen_band_box()
+	}
 
 	// The chosen band's box sits under the table, so the scroll moves to it at the press.
 	if state.is_chosen_box_due {

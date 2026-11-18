@@ -260,9 +260,28 @@ apply_set_slot :: proc(role: Layer_Role, preset_name: string) {
 	if slot.has_layer do slot.layer.on = false
 }
 
+// A Set with more bands than the engine plays would lose some without a word.
+count_set_bands :: proc(set: ^Sound_Set) -> int {
+	total := 3
+
+	for role in LAYER_ROLES {
+		preset_name := set.slots[int(role)].name
+		if preset_name == "" do continue
+		preset, ok := find_preset(role, preset_name)
+		if ok do total += len(preset.bands)
+	}
+
+	return total
+}
+
 apply_set :: proc(name: string) {
 	set, ok := find_set(name)
 	if !ok do return
+
+	if count_set_bands(set) > MAX_PLAYED_BAND_COUNT {
+		kit.show_toast(fmt.tprintf("%s has more bands than goui plays at once", name), .Error)
+		return
+	}
 
 	config.sliders = set.sliders
 	for role in LAYER_ROLES {
@@ -295,9 +314,16 @@ save_set :: proc(name: string) {
 
 	set := Sound_Set{sliders = config.sliders}
 	set.name = strings.clone(name)
+	total_bands := 3
 	for role in LAYER_ROLES {
 		if is_layer_silent(role) do continue
 		set.slots[int(role)] = {name = config.layers[int(role)].layer.name}
+		total_bands += len(config.layers[int(role)].layer.bands)
+	}
+
+	if total_bands > MAX_PLAYED_BAND_COUNT {
+		kit.show_toast(fmt.tprintf("%s has more bands than goui plays at once", name), .Error)
+		return
 	}
 
 	existing, is_update := find_set(name)

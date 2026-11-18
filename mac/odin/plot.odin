@@ -302,7 +302,7 @@ draw_grid :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
 	// A column per sample joins its neighbour, so the curve needs no rotated instance.
 	// The acid of goui's icon marks the played curve, and nothing else in the panel.
-	curve_color := kit.with_opacity(kit.to_color(0xd4ff3f), opacity)
+	curve_color := kit.with_opacity(kit.to_color(0xd4ff3fff), opacity)
 	halo := [4]f32{0.0, 0.0, 0.0, 0.5 * opacity}
 	column_width := (rect_px.z - rect_px.x) / f32(PLOT_CURVE_POINT_COUNT - 1) + 1
 	previous_y := to_db_px(paint.samples_db[0], rect_px)
