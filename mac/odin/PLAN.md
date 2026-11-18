@@ -257,9 +257,13 @@ Each step starts only when it is asked for, and ends with a commit.
    headphone pop-up the design names. The page already holds the search, and a select inside the
    Listen picker would need a second level in a control thor does not nest.
 
-   Left: the output-device change by hand. The display was locked, and macOS refused a default
-   output switch in that state. Also left: the About and Update rows of the menu. They belong to
-   the switch step, which needs the bundle and its version.
+   The output change was checked by hand with the sample rate: 48000 to 44100 and back. The
+   listener fired each time, the engine rebuilt, and it played at the new rate. A change of the
+   default output itself could not be tried: this Mac has one real output, and macOS refused to
+   make either virtual device the default.
+
+   Left: the About and Update rows of the menu. They belong to the switch step, which needs the
+   bundle and its version.
 5. The switch. Only when it is asked for. This app takes the `goui.app` bundle, the LaunchAgent,
    the installer, `goui set` and the update flow. The Swift app and `mac/web/` are deleted, and
    the C render goes with them.
