@@ -3,6 +3,7 @@ package main
 
 import "core:encoding/json"
 import "core:math"
+import "base:runtime"
 import "core:os"
 import "engine"
 import "thor/app"
@@ -46,15 +47,17 @@ targets: Target_Data
 sweep_hz: [AUTOEQ_SWEEP_POINT_COUNT]f64
 
 load_targets :: proc() {
-	data, read_err := os.read_entire_file_from_path(app.resource_path("targets.json", context.allocator), context.allocator)
+	// The curves outlive every frame, so they take the heap, whatever the caller's allocator.
+	heap := runtime.heap_allocator()
+	data, read_err := os.read_entire_file_from_path(app.resource_path("targets.json", heap), heap)
 	// A test binary runs from the package folder, where the file is not under its resources.
 	if read_err != nil {
-		data, read_err = os.read_entire_file_from_path("resources/targets.json", context.allocator)
+		data, read_err = os.read_entire_file_from_path("resources/targets.json", heap)
 	}
 	if read_err != nil do return
 
-	json.unmarshal(data, &targets)
-	delete(data)
+	json.unmarshal(data, &targets, allocator = heap)
+	delete(data, heap)
 
 	low_hz := engine.FREQUENCY_MIN_HZ
 	high_hz := engine.FREQUENCY_MAX_HZ

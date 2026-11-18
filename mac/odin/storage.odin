@@ -120,12 +120,12 @@ load_storage :: proc() {
 		}
 		state.is_wide = read_string(root, "view", "narrow") == "wide"
 		if is_matched, found := root["isLevelMatched"].(json.Boolean); found do state.is_level_matched = bool(is_matched)
-	}
 
-	page := read_string(root, "libraryRole", "sets")
-	if !ok do page = "sets"
-	for id in LIBRARY_PAGE_IDS {
-		if id == page do library.page = id
+		// The parsed file is freed when this block ends, so every key is read here.
+		page := read_string(root, "libraryRole", "sets")
+		for id in LIBRARY_PAGE_IDS {
+			if id == page do library.page = id
+		}
 	}
 
 	state.is_power_on = read_saved_power()
@@ -328,7 +328,9 @@ write_storage :: proc() {
 	if path == "" do return
 
 	// The file is small, and the frame's scratch allocator frees its values at the next frame.
+	kept_allocator := context.allocator
 	context.allocator = context.temp_allocator
+	defer context.allocator = kept_allocator
 
 	root := read_root_for_write(path)
 
@@ -356,7 +358,9 @@ write_sound_file :: proc() {
 	path := support_file_path(CONFIG_FILE_NAME)
 	if path == "" do return
 
+	kept_allocator := context.allocator
 	context.allocator = context.temp_allocator
+	defer context.allocator = kept_allocator
 
 	sound := to_played_sound(&config, state.is_power_on, false, state.is_level_matched)
 

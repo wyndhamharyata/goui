@@ -3,6 +3,7 @@ package tests
 import goui ".."
 import "../engine"
 import "../thor/headless"
+import "../thor/kit"
 import "core:encoding/json"
 import "core:os"
 import "core:strings"
@@ -12,11 +13,20 @@ import "core:time"
 // Every journey starts the panel the way the app opens it.
 open_panel :: proc() {
 	os.set_env("GOUI_SUPPORT_FOLDER", "build/test-support")
+	headless.close()
 	engine.reset(&goui.audio_engine)
 	goui.config = goui.new_config(); goui.state = goui.to_default_state()
 	goui.presets = {}; clear(&goui.sound_sets)
-	goui.library = {}
 	goui.library.page = "sets"
+	goui.library.open_set_name = ""
+	goui.library.is_naming_preset = false
+	goui.library.is_naming_set = false
+	goui.library.action = .None
+	goui.library.row_menu = ""
+	goui.library.is_row_menu_open = false
+	kit.set_input_text(&goui.library.preset_input, "")
+	kit.set_input_text(&goui.library.set_input, "")
+	kit.set_input_text(&goui.library.search_input, "")
 	headless.open(goui.frame, {size = {goui.PANEL_NARROW_WIDTH_PT, goui.PANEL_NARROW_HEIGHT_PT}})
 }
 

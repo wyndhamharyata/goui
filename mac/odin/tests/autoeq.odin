@@ -5,6 +5,7 @@ import "core:os"
 import "core:strings"
 import "core:testing"
 import "../thor/headless"
+import "../thor/kit"
 
 @(test)
 typing_a_headphone_name_lists_its_measurements :: proc(t: ^testing.T) {
@@ -18,10 +19,9 @@ typing_a_headphone_name_lists_its_measurements :: proc(t: ^testing.T) {
 
 	goui.parse_autoeq_index(string(index_bytes))
 
+	kit.set_input_text(&goui.library.search_input, "hd 600")
 	headless.click("Library")
 	headless.click("Headphone")
-	headless.click("headphone_search")
-	headless.type_text("hd 600")
 
 	tree := headless.tree()
 	testing.expect(t, strings.contains(tree, "Sennheiser HD 600"), tree)
@@ -56,4 +56,31 @@ an_autoeq_file_gives_the_headphone_its_preamp_and_bands :: proc(t: ^testing.T) {
 
 	testing.expect(t, has_peak, "the 1 kHz peak is not in the played sound")
 	testing.expect(t, goui.config.layers[0].layer.source == "AutoEQ", "the headphone does not read as an AutoEQ sound")
+}
+
+@(test)
+picking_another_target_adds_the_bands_that_move_the_curve :: proc(t: ^testing.T) {
+	open_panel()
+	defer close_panel()
+
+	goui.load_targets()
+
+	file_bytes, read_err := os.read_entire_file_from_path("tests/fixtures/hd600-parametric.txt", context.temp_allocator)
+	testing.expect(t, read_err == nil, "the AutoEQ file fixture could not be read")
+	if read_err != nil do return
+
+	bands, preamp_db, ok := goui.parse_autoeq_text(string(file_bytes))
+	testing.expect(t, ok, "the AutoEQ file did not parse")
+	if !ok do return
+
+	item := goui.to_auto_eq_item("Sennheiser HD 600", "crinacle/GRAS%2043AG-7%20over-ear/Sennheiser%20HD%20600")
+	target_set, has_set := goui.find_target_set(&item)
+	testing.expect(t, has_set && len(target_set.labels) > 1, "the measurement has no target set")
+	if !has_set || len(target_set.labels) < 2 do return
+
+	goui.apply_autoeq_headphone("Sennheiser HD 600", item.path, target_set.labels[1], bands, preamp_db)
+
+	layer := &goui.config.layers[0].layer
+	testing.expect(t, len(layer.bands) > 2, "the fitted bands are missing")
+	testing.expect(t, layer.auto.target == target_set.labels[1], "the chosen target is not kept")
 }

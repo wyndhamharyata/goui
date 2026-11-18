@@ -149,6 +149,7 @@ apply_preset :: proc(role: Layer_Role, name: string) {
 	slot.layer.source = LAYER_SOURCE_SAVED
 	slot.layer.name = preset.name
 	slot.layer.is_edited = false
+	slot.layer.auto = {}
 	delete(slot.layer.bands)
 	slot.layer.bands = clone_bands(preset.bands[:])
 
@@ -240,6 +241,7 @@ apply_set_slot :: proc(role: Layer_Role, preset_name: string) {
 		slot.layer.source = LAYER_SOURCE_SAVED
 		slot.layer.name = preset.name
 		slot.layer.is_edited = false
+		slot.layer.auto = {}
 		delete(slot.layer.bands)
 		slot.layer.bands = clone_bands(preset.bands[:])
 
@@ -252,6 +254,7 @@ apply_set_slot :: proc(role: Layer_Role, preset_name: string) {
 		slot.layer.source = LAYER_SOURCE_STARTER
 		slot.layer.name = "Flat"
 		slot.layer.is_edited = false
+		slot.layer.auto = {}
 		delete(slot.layer.bands)
 		slot.layer.bands = {}
 
@@ -499,6 +502,7 @@ apply_starter :: proc(name: string) {
 	slot.layer.source = LAYER_SOURCE_STARTER
 	slot.layer.name = name
 	slot.layer.is_edited = false
+	slot.layer.auto = {}
 	delete(slot.layer.bands)
 	slot.layer.bands = starter_bands(name)
 
