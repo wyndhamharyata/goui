@@ -8,6 +8,7 @@ import "thor/kit"
 import "thor/render"
 import "thor/ui"
 
+PLOT_LABEL_GUTTER_PT :: 15.0
 PLOT_MIN_DB :: -15.0
 PLOT_MAX_DB :: 15.0
 PLOT_CURVE_POINT_COUNT :: 480
@@ -83,7 +84,8 @@ build_plot :: proc() {
 
 handle_plot_input :: proc(plot: ^ui.Box) {
 	signal := ui.signal(plot)
-	rect := plot.rect
+	// The bottom 15 points hold the frequency labels, so the curve's area ends above them.
+	rect := to_chart_rect(plot.rect)
 
 	pointer := ui.pointer_pos()
 	pointer_hz := to_pointer_hz(pointer.x, rect, ZOOM_RANGES_HZ[int(plot_state.zoom)])
@@ -153,10 +155,11 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 	size := plot.size
 	dim := kit.with_opacity(kit.colors.base_content, 0.55)
 
+	chart_height := size.y - PLOT_LABEL_GUTTER_PT
 	db_ticks := [5]f64{-12, -6, 0, 6, 12}
 	for db in db_ticks {
 		share := f32((db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
-		y := clamp((1 - share) * size.y - 6, 4, size.y - 22)
+		y := clamp((1 - share) * chart_height - 6, 4, chart_height - 22)
 		text := "0" if db == 0 else fmt.tprintf("%+.0f", db)
 		ui.box(
 			"",
@@ -213,7 +216,7 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 			share := f32(math.ln(band.frequency_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
 			x := clamp(share * size.x, 12, size.x - 12)
 			share_db := f32((band.gain_db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
-			y := clamp((1 - share_db) * size.y, 26, size.y - 8)
+			y := clamp((1 - share_db) * (size.y - PLOT_LABEL_GUTTER_PT), 26, size.y - PLOT_LABEL_GUTTER_PT - 8)
 
 			for previous in placed[:placed_count] {
 				is_crowded := abs(x - previous.x) < 12 && abs(y - previous.y) < 12
@@ -311,28 +314,34 @@ draw_chosen_region :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_
 	}
 }
 
+// The drawing area above the frequency labels, in the plot's points.
+to_chart_rect :: proc(rect: [4]f32) -> [4]f32 {
+	return {rect.x, rect.y, rect.z, rect.w - PLOT_LABEL_GUTTER_PT}
+}
+
 // The curve, the grid and the points, in pixels, after the frame is built.
 draw_plot :: proc(box: ^ui.Box, rect_px, clip_px: [4]f32, opacity: f32) {
 	paint := cast(^Plot_Paint) box.data
 	range_hz := paint.range_hz
+	chart_px := [4]f32{rect_px.x, rect_px.y, rect_px.z, rect_px.w - ui.to_px(PLOT_LABEL_GUTTER_PT)}
 
 	// The curve and its points stay inside the plot, whatever the window clip gives.
 	plot_clip := [4]f32 {
-		max(clip_px.x, rect_px.x),
-		max(clip_px.y, rect_px.y),
-		min(clip_px.z, rect_px.z),
-		min(clip_px.w, rect_px.w),
+		max(clip_px.x, chart_px.x),
+		max(clip_px.y, chart_px.y),
+		min(clip_px.z, chart_px.z),
+		min(clip_px.w, chart_px.w),
 	}
 
-	draw_grid(rect_px, plot_clip, opacity, range_hz)
-	draw_spectrum(rect_px, plot_clip, opacity)
-	draw_chosen_region(rect_px, plot_clip, opacity, paint)
-	draw_curve(rect_px, plot_clip, opacity, paint)
-	draw_region_labels(rect_px, plot_clip, opacity, range_hz)
-	draw_points(rect_px, plot_clip, opacity, range_hz)
+	draw_grid(chart_px, plot_clip, opacity, range_hz)
+	draw_spectrum(chart_px, plot_clip, opacity)
+	draw_chosen_region(chart_px, plot_clip, opacity, paint)
+	draw_curve(chart_px, plot_clip, opacity, paint)
+	draw_region_labels(chart_px, plot_clip, opacity, range_hz)
+	draw_points(chart_px, plot_clip, opacity, range_hz)
 
 	if state.has_chosen_band {
-		draw_q_handles(rect_px, plot_clip, opacity, range_hz, state.chosen_band)
+		draw_q_handles(chart_px, plot_clip, opacity, range_hz, state.chosen_band)
 	}
 }
 
