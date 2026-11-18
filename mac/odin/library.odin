@@ -51,6 +51,7 @@ Library_State :: struct {
 	naming_role:      Layer_Role,
 	preset_input:     kit.Text_Input,
 	set_input:        kit.Text_Input,
+	search_input:     kit.Text_Input,
 	action:           Library_Action,
 	action_role:      Layer_Role,
 	action_name:      string,
@@ -429,6 +430,17 @@ build_library_pages :: proc() {
 }
 
 build_presets_page :: proc(role: Layer_Role) {
+	if role == .Headphone {
+		build_auto_target_picker()
+		build_headphone_search()
+
+		query := strings.trim_space(kit.to_input_text(&library.search_input))
+		if query != "" {
+			build_autoeq_results(query)
+			return
+		}
+	}
+
 	if ui.row("preset_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {12, 2, 12, 2}}) {
 		slot := &config.layers[int(role)]
 		layer_name := "No sound yet"
@@ -512,6 +524,30 @@ build_starter_rows :: proc() {
 
 				if is_picked do apply_starter(name)
 			}
+		}
+	}
+}
+
+// The targets of the AutoEQ headphone that plays, so the same file can be tuned to another one.
+build_auto_target_picker :: proc() {
+	slot := &config.layers[0]
+	if !slot.has_layer || !slot.layer.auto.has do return
+
+	item := to_auto_eq_item(slot.layer.auto.name, slot.layer.auto.path)
+	target_set, ok := find_target_set(&item)
+	if !ok || len(target_set.labels) < 2 do return
+
+	if ui.row("auto_target_row", {width = ui.fill(), height = ui.points(32), align = .Center, gap = 8, padding = {8, 2, 8, 2}}) {
+		kit.text("Target", width = ui.points(48))
+		selected := slot.layer.auto.target
+		options := make([]kit.Option, len(target_set.labels), context.temp_allocator)
+		for label, index in target_set.labels do options[index] = {id = label, label = label}
+
+		picker := kit.select("auto_target", &selected, options[:], size = .Small, width = ui.fill())
+		picker.box.label = "Target"
+		if picker.is_changed {
+			item_copy := item
+			start_autoeq_fetch(&item_copy, selected)
 		}
 	}
 }

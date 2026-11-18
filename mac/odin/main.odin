@@ -48,6 +48,8 @@ main :: proc() {
 	config = new_config()
 
 	load_storage()
+	load_targets()
+	load_autoeq_index()
 
 	platform.make_status_item("goui", app.resource_path("icon16.png"))
 
@@ -92,6 +94,7 @@ frame :: proc() {
 		engine.set_sound(&audio_engine, to_sound())
 	}
 
+	tick_autoeq_fetch()
 	save_pending_state()
 
 	// The engine needs frames while it builds, retries or runs, so its meters and watch move.

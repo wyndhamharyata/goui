@@ -26,12 +26,19 @@ Stored_Band :: struct {
 	q:            f64    `json:"q"`,
 }
 
+Stored_Origin :: struct {
+	name:   string `json:"name"`,
+	path:   string `json:"path"`,
+	target: string `json:"target"`,
+}
+
 Stored_Layer :: struct {
 	on:        bool          `json:"on"`,
 	source:    string        `json:"source"`,
 	name:      string        `json:"name"`,
 	is_edited: bool          `json:"isEdited"`,
 	bands:     []Stored_Band `json:"bands"`,
+	auto_eq:   Stored_Origin `json:"autoEq"`,
 }
 
 Stored_Sliders :: struct {
@@ -152,6 +159,12 @@ load_stored_config :: proc(root: json.Object) {
 				name = strings.clone(name),
 				is_edited = layer.is_edited,
 				bands = to_bands(layer.bands),
+				auto = {
+					has = layer.auto_eq.name != "",
+					name = strings.clone(layer.auto_eq.name),
+					path = strings.clone(layer.auto_eq.path),
+					target = strings.clone(layer.auto_eq.target),
+				},
 			},
 		}
 	}
@@ -402,6 +415,13 @@ to_layer_value :: proc(layer: ^Layer) -> json.Value {
 	object["name"] = json.String(layer.name)
 	object["isEdited"] = json.Boolean(layer.is_edited)
 	object["bands"] = to_bands_value(layer.bands[:])
+	if layer.auto.has {
+		origin := json.Object{}
+		origin["name"] = json.String(layer.auto.name)
+		origin["path"] = json.String(layer.auto.path)
+		origin["target"] = json.String(layer.auto.target)
+		object["autoEq"] = origin
+	}
 
 	return object
 }

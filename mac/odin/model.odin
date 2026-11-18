@@ -29,12 +29,21 @@ Band :: struct {
 	q:            f64,
 }
 
+// Where an AutoEQ headphone came from, so its target can be picked again.
+AutoEq_Origin :: struct {
+	has:    bool,
+	name:   string,
+	path:   string,
+	target: string,
+}
+
 Layer :: struct {
 	on:        bool,
 	source:    string,
 	name:      string,
 	is_edited: bool,
 	bands:     [dynamic]Band,
+	auto:      AutoEq_Origin,
 }
 
 // A layer the person has not added yet keeps its place in the chain with nothing in it.
