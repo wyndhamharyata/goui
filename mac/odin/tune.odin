@@ -231,7 +231,7 @@ build_stepper_row :: proc(id, unit, value_text: string, on_step: proc(direction:
 		ui.box(
 			"",
 			{
-				width = ui.points(70),
+				width = ui.points(78),
 				font_family = .Mono,
 				font_size = 12,
 				text_align = .End,

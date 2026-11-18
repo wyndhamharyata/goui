@@ -199,11 +199,11 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 			share := f32(math.ln(band.frequency_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
 			x := clamp(share * size.x, 12, size.x - 12)
 			share_db := f32((band.gain_db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
-			y := clamp((1 - share_db) * size.y, 22, size.y - 8)
+			y := clamp((1 - share_db) * size.y, 26, size.y - 8)
 
 			for previous in placed[:placed_count] {
 				is_crowded := abs(x - previous.x) < 12 && abs(y - previous.y) < 12
-				if is_crowded do y = max(previous.y - 11, 8)
+				if is_crowded do y = max(previous.y - 11, 26)
 			}
 			if placed_count < len(placed) {
 				placed[placed_count] = {x, y}
