@@ -39,7 +39,7 @@ build_layer_chain_row :: proc(role: Layer_Role) {
 	label := LAYER_LABELS[int(role)]
 
 	if !slot.has_layer {
-		if ui.row("add_chain", {width = ui.fill(), height = ui.points(30), align = .Center, padding = {12, 0, 12, 0}}) {
+		if ui.row(fmt.tprintf("add_chain_%d", int(role)), {width = ui.fill(), height = ui.points(30), align = .Center, padding = {12, 0, 12, 0}}) {
 			added := kit.button(
 				fmt.tprintf("add_layer_%d", int(role)),
 				fmt.tprintf("Add %s", label),

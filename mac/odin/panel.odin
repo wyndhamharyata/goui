@@ -143,12 +143,14 @@ build_level :: proc() {
 
 build_zoom_row :: proc() {
 	if ui.row("zoom_row", {width = ui.fill(), align = .Center, justify = .End, padding = {12, 0, 12, 0}}) {
-		zoom_id := ZOOM_LABELS[int(plot_state.zoom)]
+		zoom_id := ZOOM_IDS[int(plot_state.zoom)]
 		options := make([]kit.Option, 4, context.temp_allocator)
-		for label, index in ZOOM_LABELS do options[index] = {id = label, label = label}
-		if kit.segmented("zoom", &zoom_id, options[:], size = .Small).is_changed {
-			for label, index in ZOOM_LABELS {
-				if label == zoom_id do plot_state.zoom = Zoom(index)
+		for label, index in ZOOM_LABELS do options[index] = {id = ZOOM_IDS[index], label = label}
+		zoom_signal := kit.segmented("zoom", &zoom_id, options[:], size = .Small)
+		zoom_signal.box.label = "Zoom"
+		if zoom_signal.is_changed {
+			for id, index in ZOOM_IDS {
+				if id == zoom_id do plot_state.zoom = Zoom(index)
 			}
 		}
 	}
@@ -160,7 +162,8 @@ build_tab_row :: proc() {
 		tab := state.tab
 		options := make([]kit.Option, 2, context.temp_allocator)
 		for label, index in TAB_LABELS do options[index] = {id = TAB_IDS[index], label = label}
-		kit.segmented("tabs", &tab, options[:], size = .Medium)
+		tabs_signal := kit.segmented("tabs", &tab, options[:], size = .Medium)
+		tabs_signal.box.label = "Tabs"
 		state.tab = tab
 	}
 }

@@ -80,6 +80,7 @@ frame :: proc() {
 	}
 	if ui.is_menu_picked("open_panel") do show_panel()
 
+	build_spectrum_bars()
 	build_panel()
 
 	if state.is_sound_dirty {

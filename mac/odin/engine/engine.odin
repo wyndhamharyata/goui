@@ -365,6 +365,15 @@ read_level_db :: proc(engine: ^Engine) -> (level_db: f64, ok: bool) {
 	return 20 * math.log10(peak), true
 }
 
+// Copies the last frames the engine played, mixed to mono, for the spectrum.
+read_scope :: proc(engine: ^Engine, samples: []f32) -> bool {
+	if engine.path == nil do return false
+
+	render_read_scope(engine.path.render, samples)
+
+	return true
+}
+
 read_clipped :: proc(engine: ^Engine) -> bool {
 	if engine.path == nil do return false
 

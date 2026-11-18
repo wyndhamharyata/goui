@@ -25,6 +25,7 @@ Zoom :: enum {
 
 ZOOM_RANGES_HZ := [4][2]f64{{20, 20_000}, {20, 250}, {250, 2000}, {2000, 20_000}}
 ZOOM_LABELS := [4]string{"All", "Lows", "Mids", "Highs"}
+ZOOM_IDS := [4]string{"all", "lows", "mids", "highs"}
 
 REGION_LABELS := [6]string{"Sub", "Bass", "Low mids", "Mids", "Presence", "Treble"}
 REGION_FREQUENCIES_HZ := [6][2]f64{{20, 60}, {60, 250}, {250, 500}, {500, 2000}, {2000, 6000}, {6000, 20_000}}
@@ -72,6 +73,7 @@ build_plot :: proc() {
 	handle_plot_input(plot)
 
 	if ui.scope(plot) {
+		build_spectrum_bars_ui()
 		build_plot_labels(plot)
 	}
 
@@ -204,6 +206,38 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 				fmt.tprintf("%d", band_number),
 			)
 		}
+	}
+}
+
+// The bars behind the curve: the music at each pitch, dim enough to read the curve over.
+build_spectrum_bars_ui :: proc() {
+	if !spectrum.is_updated do return
+
+	window := ui.window_size()
+	size := [2]f32{window.x - 24, PLOT_HEIGHT_PT}
+	bar_color := kit.with_opacity(kit.colors.base_content, 0.26)
+	bar_count := len(spectrum.bars)
+
+	for bar in 0 ..< bar_count {
+		share := f32(bar) / f32(bar_count)
+		x := share * size.x
+		width := size.x / f32(bar_count) - 1
+		height := spectrum.bars[bar] * size.y
+		if height < 1 do continue
+		right := min(x + max(width, 1), size.x)
+
+		ui.box(
+			fmt.tprintf("spectrum_%d", bar),
+			{
+				flags         = {.Floating},
+				pos           = {x, size.y - height},
+				width         = ui.points(right - x),
+				height        = ui.points(height),
+				bg            = bar_color,
+				corner_radius = 1,
+				pointer       = .Passive,
+			},
+		)
 	}
 }
 
