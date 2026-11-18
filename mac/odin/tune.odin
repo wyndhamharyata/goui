@@ -27,6 +27,19 @@ build_tune_tab :: proc() {
 	}
 }
 
+// The plot numbers every band across the layers, so the table does the same.
+global_band_number :: proc(role: Layer_Role, index: int) -> int {
+	number := index + 1
+
+	for earlier in LAYER_ROLES {
+		if earlier == role do break
+		slot := &config.layers[int(earlier)]
+		if slot.has_layer do number += len(slot.layer.bands)
+	}
+
+	return number
+}
+
 build_layer_table :: proc(role: Layer_Role) {
 	slot := &config.layers[int(role)]
 	label := LAYER_LABELS[int(role)]
@@ -115,7 +128,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 					text_color = band_type_color(band.type),
 					text_align = .Center,
 				},
-				fmt.tprintf("%d", index + 1),
+				fmt.tprintf("%d", global_band_number(role, index)),
 			)
 			ui.box(
 				"",
@@ -302,7 +315,7 @@ build_chosen_band_box :: proc() {
 	) {
 		if ui.row("chosen_head", {width = ui.fill(), align = .Center, gap = 8}) {
 			kit.text(
-				fmt.tprintf("%d %s", state.chosen_band.index + 1, BAND_TYPE_LABELS[int(band.type)]),
+				fmt.tprintf("%d %s", global_band_number(state.chosen_band.role, state.chosen_band.index), BAND_TYPE_LABELS[int(band.type)]),
 				width = ui.fill(),
 				weight = .Medium,
 			)

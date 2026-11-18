@@ -171,8 +171,6 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 				font_size     = 9,
 				text_color    = dim,
 				text_align    = .Start,
-				bg            = {0, 0, 0, 0.28},
-				corner_radius = 3,
 			},
 			text,
 		)
@@ -195,8 +193,6 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 				font_size     = 9,
 				text_color    = dim,
 				text_align    = .Center,
-				bg            = {0, 0, 0, 0.28},
-				corner_radius = 3,
 			},
 			label,
 		)

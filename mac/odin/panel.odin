@@ -218,13 +218,14 @@ build_footer :: proc() {
 			"ab",
 			"A/B",
 			size = .Small,
-			style = {height = ui.points(24), width = ui.fill(), corner_radius = 12},
+			style = {height = ui.points(24), width = ui.points(170), corner_radius = 12},
 		)
 		if ab.is_held != state.is_comparing {
 			state.is_comparing = ab.is_held
 			state.is_sound_dirty = true
 		}
 
+		ui.box("", {width = ui.fill(), height = ui.points(1)})
 		level_match := kit.toggle_chip("level_match", &state.is_level_matched, "Level match")
 		if level_match.is_changed {
 			state.is_sound_dirty = true
