@@ -49,7 +49,9 @@ load_autoeq_index :: proc() {
 		// A first run has no list, so the app fetches AutoEQ's own INDEX.md once and keeps it.
 		data = fetch_autoeq_index()
 		if len(data) == 0 do return
-		_ = os.write_entire_file(path, data)
+		// The Swift app reads this file as JSON, so a fetched list is stored as a JSON string.
+		stored, marshal_err := json.marshal(json.String(string(data)), allocator = context.temp_allocator)
+		if marshal_err == nil do _ = os.write_entire_file(path, stored)
 	}
 
 	text := string(data)
