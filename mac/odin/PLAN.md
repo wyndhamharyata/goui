@@ -272,9 +272,11 @@ Each step starts only when it is asked for, and ends with a commit.
   bands on a log frequency axis from 20 Hz to 20 kHz over a plus or minus 15 dB scale, with points,
   axis labels, a double click to add and a point menu. The Tune tab lists every layer and its
   bands, and the chosen band's box shows only with a band.
-- A custom draw callback did not carry the curve to the screen, so the curve draws as short
-  floating boxes in the UI's own pass, the same way as the axis labels. The points and the labels
-  proved that pass. The box draw hook is the part thor still owes an answer for.
+- The curve line does not draw yet. The points, the axis labels and the point numbers draw in the
+  same frame, so the frame runs and the data is right. A floating-box curve was placed at y 4195.
+  The plot's size reads as its unbounded measure during the build. A draw-hook curve drew nothing
+  while the points in the same hook drew. The next step is thor's draw hook for a box with a
+  background, with the plotted samples printed beside the curve.
 - The listened sound is the layers plus the three sliders, with Auto and A/B applied. Solo plays
   the one band.
 - The wide form is two columns until the Library tab exists.
