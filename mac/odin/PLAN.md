@@ -258,9 +258,8 @@ Each step starts only when it is asked for, and ends with a commit.
    Listen picker would need a second level in a control thor does not nest.
 
    Left: the output-device change by hand. The display was locked, and macOS refused a default
-   output switch in that state. Also left: Measure my ear, the About and Update rows of the menu,
-   and the status item's left click. The menu is set on the item, so a click opens the menu. The
-   design gives the left click to the panel.
+   output switch in that state. Also left: Measure my ear, and the About and Update rows of the
+   menu.
 5. The switch. Only when it is asked for. This app takes the `goui.app` bundle, the LaunchAgent,
    the installer, `goui set` and the update flow. The Swift app and `mac/web/` are deleted, and
    the C render goes with them.
