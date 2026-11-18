@@ -129,10 +129,11 @@ build_level :: proc() {
 
 		clip_color := kit.with_opacity(kit.colors.base_content, kit.TRACK_OPACITY)
 		if is_clipped do clip_color = kit.colors.error
-		ui.box(
+		clip := ui.box(
 			"clip_light",
 			{width = ui.points(7), height = ui.points(7), corner_radius = 3.5, bg = clip_color},
 		)
+		clip.label = "Clip" 
 	}
 }
 

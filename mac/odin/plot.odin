@@ -153,7 +153,7 @@ build_plot_samples :: proc(paint: ^Plot_Paint) {
 // The axis labels and the point numbers sit over the curve as floating text boxes.
 build_plot_labels :: proc(plot: ^ui.Box) {
 	size := plot.size
-	dim := kit.with_opacity(kit.colors.base_content, 0.55)
+	dim := kit.with_opacity(kit.colors.base_content, 0.7)
 
 	chart_height := size.y - PLOT_LABEL_GUTTER_PT
 	db_ticks := [5]f64{-12, -6, 0, 6, 12}
