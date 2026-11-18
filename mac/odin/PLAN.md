@@ -258,8 +258,8 @@ Each step starts only when it is asked for, and ends with a commit.
    Listen picker would need a second level in a control thor does not nest.
 
    Left: the output-device change by hand. The display was locked, and macOS refused a default
-   output switch in that state. Also left: Measure my ear, and the About and Update rows of the
-   menu.
+   output switch in that state. Also left: the About and Update rows of the menu. They belong to
+   the switch step, which needs the bundle and its version.
 5. The switch. Only when it is asked for. This app takes the `goui.app` bundle, the LaunchAgent,
    the installer, `goui set` and the update flow. The Swift app and `mac/web/` are deleted, and
    the C render goes with them.
