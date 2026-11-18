@@ -82,6 +82,11 @@ _NS_Workspace :: struct {
 	using _: NS.Object,
 }
 
+@(objc_class = "NSURL")
+_NS_Url :: struct {
+	using _: NS.Object,
+}
+
 @(objc_class = "NSDistributedNotificationCenter")
 _NS_Distributed_Center :: struct {
 	using _: NS.Object,
@@ -203,6 +208,16 @@ resource_folder :: proc() -> string {
 	folder = strings.concatenate({filepath.dir(executable), "/resources"}, _state.allocator)
 
 	return folder
+}
+
+// Opens a web address in the person's browser.
+open_url :: proc(address: string) {
+	if _headless.is_on do return
+
+	workspace := objc_send(^NS.Object, _NS_Workspace, "sharedWorkspace")
+	ns_address := NS.String.alloc()->initWithOdinString(address)
+	url := objc_send(^_NS_Url, _NS_Url, "URLWithString:", ns_address)
+	objc_send(nil, workspace, "openURL:", url)
 }
 
 // A number kept in the app's defaults across launches.

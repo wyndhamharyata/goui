@@ -30,6 +30,7 @@ State :: struct {
 	chosen_band:      Band_Ref,
 	solo_band:        Band_Ref,
 	is_plot_dragging: bool,
+	is_option_solo:   bool,
 	drag_start_frequency_hz: f64,
 	drag_start_gain_db:      f64,
 }
@@ -86,6 +87,7 @@ build_status_menu :: proc() -> []platform.Menu_Item {
 	append(&items, platform.Menu_Item{id = "find_headphone", label = "Find headphone"})
 	append(&items, platform.Menu_Item{id = "copy_sound", label = "Copy whole sound"})
 	append(&items, platform.Menu_Item{id = "restart_engine", label = "Restart engine"})
+	append(&items, platform.Menu_Item{id = "help", label = "Help"})
 
 	return items[:]
 }
@@ -154,6 +156,7 @@ frame :: proc() {
 	}
 	if ui.is_menu_picked("copy_sound") do platform.set_clipboard(to_auto_eq_text())
 	if ui.is_menu_picked("restart_engine") do engine.restart_by_hand(&audio_engine)
+	if ui.is_menu_picked("help") do platform.open_url("https://goui.mwyndham.dev/mac")
 
 	build_spectrum_bars()
 	build_panel()

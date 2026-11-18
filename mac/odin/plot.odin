@@ -113,11 +113,25 @@ handle_plot_input :: proc(plot: ^ui.Box) {
 			state.is_plot_dragging = true
 			state.drag_start_frequency_hz = band_frequency(state.chosen_band)
 			state.drag_start_gain_db = band_gain(state.chosen_band)
+
+			// Option plays the dragged band alone, as the extension does.
+			state.is_option_solo = ui.is_key_down(.Option) || ui.is_key_down(.Right_Option)
+			if state.is_option_solo {
+				state.is_solo_on = true
+				state.solo_band = state.chosen_band
+				mark_playback_changed()
+			}
 		}
 		move_chosen_band(signal.drag, pointer, rect)
 	}
 	if state.is_plot_dragging && !signal.is_held {
 		state.is_plot_dragging = false
+		if state.is_option_solo {
+			state.is_option_solo = false
+			state.is_solo_on = false
+			state.solo_band = {}
+			mark_playback_changed()
+		}
 		mark_sound_dirty()
 	}
 }
@@ -260,6 +274,43 @@ draw_spectrum :: proc(rect_px, clip_px: [4]f32, opacity: f32) {
 	}
 }
 
+// The chosen band's own gain, filled between its response and 0 dB, so its shape reads on its own.
+draw_chosen_region :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
+	if !state.has_chosen_band do return
+
+	band, ok := find_band(&config, state.chosen_band)
+	if !ok do return
+	if band.type != .Peak && band.type != .Low_Shelf && band.type != .High_Shelf do return
+
+	render_band, has_band, _ := engine.to_render_band(to_config_band(band^))
+	if !has_band do return
+
+	zero_y := to_db_px(0, rect_px)
+	color := kit.with_opacity(band_type_color(band.type), 0.10 * opacity)
+	column_width := (rect_px.z - rect_px.x) / f32(PLOT_CURVE_POINT_COUNT - 1) + 1
+
+	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
+		frequencies := [1]f64{paint.samples_hz[index]}
+		magnitudes := [1]f64{}
+		engine.render_band_response(render_band, 48_000, frequencies[:], magnitudes[:])
+
+		level_db := 20 * math.log10(max(magnitudes[0], 1e-9))
+		y := to_db_px(level_db, rect_px)
+		top := min(zero_y, y)
+		bottom := max(zero_y, y)
+		if bottom - top < 1 do continue
+
+		x := rect_px.x + f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1) * (rect_px.z - rect_px.x)
+		render.push(
+			{
+				rect = {x - column_width, top, x + 1, bottom},
+				color = color,
+				clip = clip_px,
+			},
+		)
+	}
+}
+
 // The curve, the grid and the points, in pixels, after the frame is built.
 draw_plot :: proc(box: ^ui.Box, rect_px, clip_px: [4]f32, opacity: f32) {
 	paint := cast(^Plot_Paint) box.data
@@ -267,6 +318,7 @@ draw_plot :: proc(box: ^ui.Box, rect_px, clip_px: [4]f32, opacity: f32) {
 
 	draw_grid(rect_px, clip_px, opacity, range_hz)
 	draw_spectrum(rect_px, clip_px, opacity)
+	draw_chosen_region(rect_px, clip_px, opacity, paint)
 	draw_curve(rect_px, clip_px, opacity, paint)
 	draw_region_labels(rect_px, clip_px, opacity, range_hz)
 	draw_points(rect_px, clip_px, opacity, range_hz)
@@ -378,6 +430,7 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 			type_color := band_type_color(band.type)
 			ring := {1, 1, 1, 0.9 * opacity} if is_chosen else kit.with_opacity(type_color, 0.95 * opacity)
 			band_opacity := point_opacity if band.on else point_opacity * 0.45
+			if state.is_plot_dragging && !is_chosen do band_opacity *= 0.35
 
 			render.push(
 				{
@@ -442,15 +495,24 @@ build_point_menu :: proc() {
 
 	anchor := ui.Target(plot_state.menu_anchor)
 	if kit.menu("point_menu", &plot_state.is_menu_open, anchor, ui.points(180)) {
-		solo_label := "Solo" if state.solo_band == plot_state.menu_ref else "Solo this band"
-		if kit.menu_item("solo", solo_label).is_activated {
-			state.solo_band = plot_state.menu_ref if state.solo_band != plot_state.menu_ref else Band_Ref{}
-			mark_sound_dirty()
+		is_solo := state.is_solo_on && state.solo_band == plot_state.menu_ref
+		if kit.menu_item("solo", "End Solo" if is_solo else "Solo this band").is_activated {
+			state.is_solo_on = !is_solo
+			state.solo_band = plot_state.menu_ref if !is_solo else Band_Ref{}
+			mark_playback_changed()
 		}
 		on_label := "Turn off" if band.on else "Turn on"
 		if kit.menu_item("on", on_label).is_activated {
 			band.on = !band.on
 			mark_sound_dirty()
+		}
+		if kit.submenu("point_type", "Type") {
+			for kind, index in BAND_TYPES {
+				if kit.menu_item(fmt.tprintf("point_type_%d", index), BAND_TYPE_LABELS[index], is_checked = band.type == kind).is_activated {
+					band.type = kind
+					mark_sound_dirty()
+				}
+			}
 		}
 		if kit.menu_item("delete", "Delete", tone = .Error).is_activated {
 			if state.is_solo_on && state.solo_band == plot_state.menu_ref {
