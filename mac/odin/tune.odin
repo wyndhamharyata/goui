@@ -2,6 +2,8 @@
 package main
 
 import "core:fmt"
+import "core:os"
+import "core:path/filepath"
 import "core:strings"
 import "thor/kit"
 import "thor/platform"
@@ -168,8 +170,12 @@ build_layer_menu :: proc(role: Layer_Role) {
 	if state.tune_menu_role != role || !state.is_tune_menu_open do return
 	if !kit.menu(fmt.tprintf("layer_menu_%d", int(role)), &state.is_tune_menu_open, more.box, ui.points(190)) do return
 
-	if kit.menu_item("copy_layer", "Copy AutoEQ text").is_activated do copy_layer_text(role)
-	if kit.menu_item("paste_layer", "Paste AutoEQ text").is_activated do paste_layer_text(role)
+	copy_pick := kit.menu_item("copy_layer", "Copy AutoEQ text")
+	paste_pick := kit.menu_item("paste_layer", "Paste AutoEQ text")
+	import_pick := kit.menu_item("import_layer", "Import file")
+	if copy_pick.is_activated do copy_layer_text(role)
+	if paste_pick.is_activated do paste_layer_text(role)
+	if import_pick.is_activated do import_layer_file(role)
 }
 
 copy_layer_text :: proc(role: Layer_Role) {
@@ -190,11 +196,35 @@ paste_layer_text :: proc(role: Layer_Role) {
 		return
 	}
 
+	apply_layer_bands(role, bands, "Pasted", "Pasted")
+	kit.show_toast(fmt.tprintf("Pasted %d bands", len(bands)))
+}
+
+import_layer_file :: proc(role: Layer_Role) {
+	path := platform.open_file_panel()
+	if path == "" do return
+
+	data, read_err := os.read_entire_file_from_path(path, context.temp_allocator)
+	if read_err != nil {
+		kit.show_toast("That file could not be read", .Error)
+		return
+	}
+
+	bands, _, ok := parse_autoeq_text(string(data))
+	if !ok {
+		kit.show_toast("That file holds no AutoEQ bands", .Error)
+		return
+	}
+
+	apply_layer_bands(role, bands, filepath.base(path), "From a file")
+}
+
+apply_layer_bands :: proc(role: Layer_Role, bands: [dynamic]Band, name, source: string) {
 	slot := &config.layers[int(role)]
 	slot.has_layer = true
 	slot.layer.on = true
-	slot.layer.source = "Pasted"
-	slot.layer.name = "Pasted"
+	slot.layer.source = source
+	slot.layer.name = name
 	slot.layer.is_edited = false
 	slot.layer.auto = {}
 	delete(slot.layer.bands)
@@ -202,7 +232,6 @@ paste_layer_text :: proc(role: Layer_Role) {
 
 	drop_band_choice()
 	mark_playback_changed()
-	kit.show_toast(fmt.tprintf("Pasted %d bands", len(bands)))
 }
 
 to_layer_auto_eq_text :: proc(layer: ^Layer) -> string {

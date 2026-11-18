@@ -82,6 +82,11 @@ _NS_Workspace :: struct {
 	using _: NS.Object,
 }
 
+@(objc_class = "NSOpenPanel")
+_NS_Open_Panel :: struct {
+	using _: NS.Object,
+}
+
 @(objc_class = "NSURL")
 _NS_Url :: struct {
 	using _: NS.Object,
@@ -208,6 +213,29 @@ resource_folder :: proc() -> string {
 	folder = strings.concatenate({filepath.dir(executable), "/resources"}, _state.allocator)
 
 	return folder
+}
+
+// Opens the system's file picker and returns the path it chose, or "" when it was cancelled.
+open_file_panel :: proc() -> string {
+	if _headless.is_on do return ""
+
+	if _state.app != nil do objc_send(nil, _state.app, "activateIgnoringOtherApps:", NS.BOOL(true))
+
+	panel := objc_send(^_NS_Open_Panel, _NS_Open_Panel, "openPanel")
+	objc_send(nil, panel, "setAllowsMultipleSelection:", NS.BOOL(false))
+	objc_send(nil, panel, "setCanChooseDirectories:", NS.BOOL(false))
+	objc_send(nil, panel, "setCanChooseFiles:", NS.BOOL(true))
+	objc_send(nil, panel, "setMessage:", NS.String.alloc()->initWithOdinString("Choose an AutoEQ ParametricEQ file"))
+
+	// NSModalResponseOK is 1.
+	if objc_send(NS.Integer, panel, "runModal") != 1 do return ""
+
+	url := objc_send(^_NS_Url, panel, "URL")
+	if url == nil do return ""
+	path := objc_send(^NS.String, url, "path")
+	if path == nil do return ""
+
+	return strings.clone(path->odinString())
 }
 
 // Opens a web address in the person's browser.
