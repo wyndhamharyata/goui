@@ -16,7 +16,7 @@ One Odin binary plays the sound and draws the panel.
 - The panel gets journeys. thor runs an app with no window, inside `odin test`, so a Mac journey
   runs like an extension journey.
 - The web view, the `goui://app` server, `mac/web/` and the bridge are deleted.
-- The audio thread stays in C, as it is now.
+- The audio thread is Odin now, ported from the C the Swift app plays.
 
 The cost is the panel itself, written twice. The extension keeps its page in JavaScript. This app
 draws its own in Odin. The fixtures below keep the two in step.
@@ -39,8 +39,8 @@ draws its own in Odin. The fixtures below keep the two in step.
 | | Engine | Panel |
 | --- | --- | --- |
 | Owns | The tap, the aggregate device, the C biquads, the stored sound | The menu bar item, the panel window, the graph, the Library, the Sets |
-| Odin | The tap, the device listeners, the stall watch, the config files | The redesign below, drawn by thor |
-| C | `Render.c` and `Biquad.c`, linked in | None |
+| Odin | The tap, the device listeners, the stall watch, the biquads, the config files | The redesign below, drawn by thor |
+| C | `Render.c` and `Biquad.c`, kept as the test oracle only | None |
 
 At launch the app reads `config.json` and plays the stored sound before any window opens. The
 audio callback runs on Core Audio's own thread. The engine reads its callback count every 2 s and
@@ -79,6 +79,16 @@ Run one app at a time, as the section on two apps says.
 | `config.json` | The power switch and the stored sound |
 | `storage.json` | The panel state, the layers, the presets and the Sets |
 | `autoeq-index.json` | The AutoEQ search index |
+
+Both files are read at launch and written 250 ms after a change. A key this app does not know is
+kept as it was, so `autoEqIndexAt` and `hasCaptured` stay. A file that cannot be read is renamed
+to `.bad` before the first save, so a broken file is not lost.
+
+The panel's state is the layers, the presets, the Sets, the tab, the Library page, Wide and Level
+match. The sound file is the power switch and the sound the engine plays.
+
+`GOUI_SUPPORT_FOLDER` runs the app on another settings folder. The journeys use it. They never
+write the person's sound.
 
 `goui set` writes `set-requests/` in the shipped app's folder. This app does not watch that folder
 during the experiment.
@@ -232,9 +242,13 @@ Each step starts only when it is asked for, and ends with a commit.
    listeners, the permission wait and the stall watch are in Odin against the same C API Swift
    calls. The render is Odin, and the parity tests hold it to the C. The next output switch by
    hand checks the listeners.
-4. Full panel. The graph with draggable points and Q handles, the tabs, the band list with Solo,
-   A/B with Level match, the layers with their presets, the AutoEQ search, the targets and the
-   Sets, as the design says.
+4. Full panel. Done: the graph with draggable points and Q handles, the three tabs, the band
+   table with the chosen band's box, A/B with Level match, the Library with a page per layer, the
+   presets and the Sets, the wide form, and the stored sound with the stored panel. The journeys
+   hold eight cases, and one of them reads the written `storage.json` back.
+
+   Left: the AutoEQ search with the headphone measurements and the targets, the starter sounds,
+   the Sets submenu in the menu bar, and the output-device change by hand.
 5. The switch. Only when it is asked for. This app takes the `goui.app` bundle, the LaunchAgent,
    the installer, `goui set` and the update flow. The Swift app and `mac/web/` are deleted, and
    the C render goes with them.

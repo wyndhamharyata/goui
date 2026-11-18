@@ -10,10 +10,11 @@ import "engine"
 import "thor/kit"
 import "thor/ui"
 
-PLOT_HEIGHT_PT :: 168.0
+PLOT_HEIGHT_NARROW_PT :: 168.0
+PLOT_HEIGHT_WIDE_PT :: 270.0
 
-TAB_IDS := [2]string{"listen", "tune"}
-TAB_LABELS := [2]string{"Listen", "Tune"}
+TAB_IDS := [3]string{"listen", "tune", "library"}
+TAB_LABELS := [3]string{"Listen", "Tune", "Library"}
 
 build_panel :: proc() {
 	if ui.col(
@@ -32,27 +33,21 @@ build_panel :: proc() {
 		build_header()
 		build_zoom_row()
 
-		area := ui.box("plot_area", {width = ui.fill(), height = ui.points(PLOT_HEIGHT_PT), padding = {12, 0, 12, 0}})
+		area := ui.box("plot_area", {width = ui.fill(), height = ui.points(to_plot_height()), padding = {12, 0, 12, 0}})
 		if ui.scope(area) {
 			build_plot()
 		}
 
-		build_tab_row()
-
-		if ui.col("tab_content", {width = ui.fill(), height = ui.fill(), flags = {.Scroll, .Clip}, padding = {0, 0, 0, 24}}) {
-			ui.current_parent().label = "Tab content"
-
-			switch state.tab {
-			case "listen":
-				build_listen_tab()
-			case "tune":
-				build_tune_tab()
-			case:
-			}
+		if state.is_wide {
+			build_wide_columns()
+		} else {
+			build_tab_row()
+			build_tab_content()
 		}
 
 		kit.divider()
 		build_footer()
+		kit.toast()
 	}
 }
 
@@ -156,15 +151,64 @@ build_zoom_row :: proc() {
 	}
 }
 
+to_plot_height :: proc() -> f32 {
+	return PLOT_HEIGHT_WIDE_PT if state.is_wide else PLOT_HEIGHT_NARROW_PT
+}
+
+build_tab_content :: proc() {
+	if ui.col("tab_content", {width = ui.fill(), height = ui.fill(), flags = {.Scroll, .Clip}, padding = {0, 0, 0, 24}}) {
+		ui.current_parent().label = "Tab content"
+
+		switch state.tab {
+		case "listen":
+			build_listen_tab()
+		case "tune":
+			build_tune_tab()
+		case "library":
+			build_library_tab()
+		case:
+		}
+	}
+}
+
+build_wide_columns :: proc() {
+	if ui.row("wide_columns", {width = ui.fill(), height = ui.fill(), gap = 0, padding = {12, 0, 12, 0}}) {
+		build_wide_pane("listen", "Listen", build_listen_tab, 1)
+		build_wide_pane("tune", "Tune", build_tune_tab, 1)
+		build_wide_pane("library", "Library", build_library_tab, 1.2)
+	}
+}
+
+build_wide_pane :: proc(id, title: string, build: proc(), weight: f32) {
+	style := ui.Style {
+		width   = ui.fill(weight),
+		height  = ui.fill(),
+		gap     = 4,
+		flags   = {.Scroll, .Clip},
+		padding = {0, 0, 16, 24},
+	}
+	if ui.col(fmt.tprintf("pane_%s", id), style) {
+		ui.current_parent().label = fmt.tprintf("%s column", title)
+		if ui.row(fmt.tprintf("pane_head_%s", id), {width = ui.fill(), height = ui.points(22), align = .Center, padding = {12, 0, 12, 0}}) {
+			kit.text(title, weight = .Semibold)
+		}
+
+		build()
+	}
+}
+
 build_tab_row :: proc() {
 	tab_row := ui.box("tab_row", {width = ui.fill(), height = ui.points(34), padding = {12, 0, 12, 0}})
 	if ui.scope(tab_row) {
 		tab := state.tab
-		options := make([]kit.Option, 2, context.temp_allocator)
+		options := make([]kit.Option, 3, context.temp_allocator)
 		for label, index in TAB_LABELS do options[index] = {id = TAB_IDS[index], label = label}
 		tabs_signal := kit.segmented("tabs", &tab, options[:], size = .Medium)
 		tabs_signal.box.label = "Tabs"
-		state.tab = tab
+		if tabs_signal.is_changed {
+			state.tab = tab
+			mark_storage_dirty()
+		}
 	}
 }
 
@@ -182,16 +226,22 @@ build_footer :: proc() {
 		}
 
 		level_match := kit.toggle_chip("level_match", &state.is_level_matched, "Level match")
-		if level_match.is_changed do state.is_sound_dirty = true
+		if level_match.is_changed {
+			state.is_sound_dirty = true
+			mark_storage_dirty()
+		}
 
 		wide := kit.toggle_chip("wide", &state.is_wide, "Wide")
-		if wide.is_changed do rebuild_panel()
+		if wide.is_changed {
+			mark_storage_dirty()
+			rebuild_panel()
+		}
 	}
 }
 
 // The sound the engine plays: the layers, the sliders, the preamp, and Solo over the lot.
 to_sound :: proc() -> engine.Sound {
-	if state.solo_band.role == state.solo_band.role {
+	if state.is_solo_on {
 		band, ok := find_band(&config, state.solo_band)
 		if ok {
 			played := [1]engine.Band{to_config_band(band^)}
@@ -214,4 +264,6 @@ clone_played :: proc(bands: []engine.Band) -> [dynamic]engine.Band {
 
 mark_playback_changed :: proc() {
 	state.is_sound_dirty = true
+	mark_sound_file_dirty()
+	mark_storage_dirty()
 }

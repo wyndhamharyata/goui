@@ -9,7 +9,7 @@ import "thor/ui"
 
 SLIDER_LABEL_WIDTH_PT :: 64.0
 SLIDER_VALUE_WIDTH_PT :: 62.0
-SLIDER_ROW_HEIGHT_PT :: 30.0
+SLIDER_ROW_HEIGHT_PT :: 28.0
 SLIDER_HEIGHT_PT :: 20.0
 SLIDER_KNOB_PT :: 16.0
 SLIDER_TRACK_HEIGHT_PT :: 4.0
@@ -26,11 +26,12 @@ Db_Slider_Paint :: struct {
 }
 
 build_listen_tab :: proc() {
+	build_listen_set_row()
+
 	for role in LAYER_ROLES {
 		build_layer_chain_row(role)
 	}
 
-	ui.space(4)
 	build_sliders()
 }
 
@@ -58,11 +59,24 @@ build_layer_chain_row :: proc(role: Layer_Role) {
 
 	if ui.row(
 		fmt.tprintf("chain_%d", int(role)),
-		{width = ui.fill(), height = ui.points(30), align = .Center, gap = 8, padding = {12, 0, 12, 0}},
+		{width = ui.fill(), height = ui.points(28), align = .Center, gap = 8, padding = {12, 0, 12, 0}},
 	) {
 		on := kit.toggle(fmt.tprintf("chain_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
 		if on.is_changed do mark_sound_dirty()
-		kit.text(slot.layer.name, width = ui.fill())
+
+		// The first option is the layer's own sound, so an unsaved layer still shows its name.
+		selected := ""
+
+		options := make([dynamic]kit.Option, 0, context.temp_allocator)
+		append(&options, kit.Option{id = "", label = slot.layer.name})
+		for &preset in presets.lists[int(role)] {
+			if preset.name == slot.layer.name && is_saved_preset(role) do continue
+			append(&options, kit.Option{id = preset.name, label = preset.name})
+		}
+
+		picker := kit.select(fmt.tprintf("chain_preset_%d", int(role)), &selected, options[:], size = .Small, width = ui.fill())
+		picker.box.label = fmt.tprintf("%s preset", label)
+		if picker.is_changed && selected != "" do apply_preset(role, selected)
 	}
 }
 
@@ -71,7 +85,7 @@ build_sliders :: proc() {
 	played := list_played_bands(&config)
 	if config.auto_preamp do config.preamp_db = f32(engine.auto_preamp_db(played))
 
-	if ui.col("sliders", {width = ui.fill(), gap = 4, padding = {12, 4, 12, 8}}) {
+	if ui.col("sliders", {width = ui.fill(), gap = 2, padding = {12, 2, 12, 6}}) {
 		track := build_db_slider("bass", &config.sliders.bass_db, "Bass", SLIDER_RANGE_DB)
 		if track.is_changed do mark_playback_changed()
 		track = build_db_slider("vocals", &config.sliders.vocals_db, "Vocals", SLIDER_RANGE_DB)

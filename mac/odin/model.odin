@@ -11,7 +11,7 @@ Layer_Role :: enum int {
 
 LAYER_ROLES := [3]Layer_Role{.Headphone, .Ear, .Taste}
 LAYER_LABELS := [3]string{"Headphone", "My ear", "Taste"}
-EMPTY_LAYER_NAMES := [3]string{"Headphone", "My ear", "Taste"}
+EMPTY_LAYER_NAMES := [3]string{"Flat", "No ear tuning", "No taste"}
 
 BAND_TYPES := [8]engine.Band_Type{.Peak, .Low_Shelf, .High_Shelf, .Low_Pass, .High_Pass, .Band_Pass, .Notch, .All_Pass}
 BAND_TYPE_LABELS := [8]string{"Peak", "Low shelf", "High shelf", "Low pass", "High pass", "Band pass", "Notch", "All pass"}
@@ -76,7 +76,7 @@ new_config :: proc() -> Config {
 	}
 	config.layers[0] = {
 		has_layer = true,
-		layer     = {on = true, source = "Flat", name = "Headphone"},
+		layer     = {on = true, source = "Starter sound", name = "Flat"},
 	}
 
 	return config

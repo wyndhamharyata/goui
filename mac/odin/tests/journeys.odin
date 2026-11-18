@@ -3,13 +3,20 @@ package tests
 import goui ".."
 import "../engine"
 import "../thor/headless"
+import "core:encoding/json"
+import "core:os"
 import "core:strings"
 import "core:testing"
+import "core:time"
 
 // Every journey starts the panel the way the app opens it.
 open_panel :: proc() {
+	os.set_env("GOUI_SUPPORT_FOLDER", "build/test-support")
 	engine.reset(&goui.audio_engine)
 	goui.config = goui.new_config(); goui.state = goui.to_default_state()
+	goui.presets = {}; clear(&goui.sound_sets)
+	goui.library = {}
+	goui.library.page = "sets"
 	headless.open(goui.frame, {size = {goui.PANEL_NARROW_WIDTH_PT, goui.PANEL_NARROW_HEIGHT_PT}})
 }
 
@@ -74,4 +81,84 @@ wide_switches_the_panel_between_its_two_widths :: proc(t: ^testing.T) {
 
 	headless.click("wide")
 	testing.expect(t, strings.has_prefix(headless.tree(), "window 360×"), headless.tree())
+}
+
+@(test)
+pressing_a_set_plays_the_presets_and_sliders_it_names :: proc(t: ^testing.T) {
+	open_panel()
+	defer close_panel()
+
+	headphone_preset := goui.Preset{name = "Everyday"}
+	append(&headphone_preset.bands, goui.new_band(1000, 6))
+	append(&goui.presets.lists[0], headphone_preset)
+
+	ear_preset := goui.Preset{name = "Bright ear"}
+	append(&ear_preset.bands, goui.new_band(3000, -3))
+	append(&goui.presets.lists[1], ear_preset)
+
+	set := goui.Sound_Set{name = "Commute"}
+	set.slots[0] = {name = "Everyday"}
+	set.slots[1] = {name = "Bright ear"}
+	set.sliders.bass_db = 3
+	append(&goui.sound_sets, set)
+
+	headless.click("Library")
+	headless.click("set_0")
+
+	sound := goui.to_sound()
+	defer delete(sound.bands)
+
+	found_peak := false
+	found_cut := false
+	for band in sound.bands {
+		if band.frequency_hz == 1000 && band.gain_db == 6 do found_peak = true
+		if band.frequency_hz == 3000 && band.gain_db == -3 do found_cut = true
+	}
+
+	testing.expect(t, found_peak, "the headphone preset's 1 kHz boost is not in the played sound")
+	testing.expect(t, found_cut, "the ear preset's 3 kHz cut is not in the played sound")
+	testing.expect(t, goui.config.sliders.bass_db == 3, "the Set's bass slider is not applied")
+	testing.expect(t, goui.find_playing_set_name() == "Commute", "the applied Set does not read as playing")
+
+	// The next frame is past the save interval, so the stored file holds the Set and the played sound.
+	goui.last_save_tick = time.tick_add(time.tick_now(), -time.Second)
+	headless.wait(50 * time.Millisecond)
+
+	stored_bytes, read_err := os.read_entire_file_from_path("build/test-support/storage.json", context.temp_allocator)
+	testing.expect(t, read_err == nil, "storage.json was not written")
+	if read_err != nil do return
+
+	stored_value, parse_err := json.parse(stored_bytes)
+	testing.expect(t, parse_err == .None, "storage.json is not valid JSON")
+	if parse_err != .None do return
+
+	stored, is_object := stored_value.(json.Object)
+	testing.expect(t, is_object, "storage.json holds no object")
+	if !is_object do return
+
+	sets_value, has_sets := stored["sets"].(json.Object)
+	testing.expect(t, has_sets, "storage.json holds no Sets")
+	if !has_sets do return
+
+	set_value, has_set := sets_value["Commute"].(json.Object)
+	testing.expect(t, has_set, "the applied Set is not in storage.json")
+	if !has_set do return
+
+	headphone_value, has_headphone := set_value["headphone"].(json.String)
+	testing.expect(t, has_headphone && string(headphone_value) == "Everyday", "the stored Set does not name its headphone preset")
+
+	config_value, has_config := stored["config"].(json.Object)
+	testing.expect(t, has_config, "storage.json holds no config")
+	if !has_config do return
+
+	layers_value, has_layers := config_value["layers"].(json.Object)
+	testing.expect(t, has_layers, "the stored config holds no layers")
+	if !has_layers do return
+
+	cheadphone_value, has_cheadphone := layers_value["headphone"].(json.Object)
+	testing.expect(t, has_cheadphone, "the stored config holds no headphone layer")
+	if !has_cheadphone do return
+
+	cheadphone_name, has_name := cheadphone_value["name"].(json.String)
+	testing.expect(t, has_name && string(cheadphone_name) == "Everyday", "the stored config does not hold the applied preset")
 }

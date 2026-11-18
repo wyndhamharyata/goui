@@ -13,6 +13,12 @@ build_tune_tab :: proc() {
 	}
 
 	build_chosen_band_box()
+
+	// The chosen band's box sits under the table, so the scroll moves to it at the press.
+	if state.is_chosen_box_due {
+		ui.set_scroll(ui.current_parent(), ui.SCROLL_END)
+		state.is_chosen_box_due = false
+	}
 }
 
 build_layer_table :: proc(role: Layer_Role) {
@@ -20,7 +26,7 @@ build_layer_table :: proc(role: Layer_Role) {
 	label := LAYER_LABELS[int(role)]
 
 	if !slot.has_layer {
-		if ui.row("add_table", {width = ui.fill(), height = ui.points(TUNE_ROW_HEIGHT_PT), align = .Center, padding = {12, 0, 12, 0}}) {
+		if ui.row(fmt.tprintf("add_table_%d", int(role)), {width = ui.fill(), height = ui.points(30), align = .Center, padding = {12, 0, 12, 0}}) {
 			added := kit.button(
 				fmt.tprintf("add_table_layer_%d", int(role)),
 				fmt.tprintf("Add %s", label),
@@ -39,7 +45,7 @@ build_layer_table :: proc(role: Layer_Role) {
 
 	if ui.row(
 		fmt.tprintf("layer_row_%d", int(role)),
-		{width = ui.fill(), height = ui.points(28), align = .Center, gap = 8, padding = {12, 2, 12, 2}},
+		{width = ui.fill(), height = ui.points(30), align = .Center, gap = 8, padding = {12, 2, 12, 2}},
 	) {
 		on := kit.toggle(fmt.tprintf("layer_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
 		if on.is_changed do mark_sound_dirty()
@@ -48,7 +54,7 @@ build_layer_table :: proc(role: Layer_Role) {
 			fmt.tprintf("add_band_%d", int(role)),
 			"Add band",
 			size = .Small,
-			variant = .Ghost,
+			variant = .Outline,
 		)
 		if add.is_activated {
 			ref := add_band(&config, role, new_band(1000, 0))
@@ -57,7 +63,7 @@ build_layer_table :: proc(role: Layer_Role) {
 		}
 	}
 
-	if ui.col(fmt.tprintf("bands_%d", int(role)), {width = ui.fill(), gap = 0}) {
+	if ui.col(fmt.tprintf("bands_%d", int(role)), {width = ui.fill(), gap = 0, padding = {6, 0, 6, 0}}) {
 		for index in 0 ..< len(slot.layer.bands) {
 			build_band_row(role, index, &slot.layer.bands[index])
 		}
@@ -74,7 +80,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			width = ui.fill(),
 			height = ui.points(TUNE_ROW_HEIGHT_PT),
 			pointer = .Click,
-			padding = {12, 0, 12, 0},
+			padding = {6, 0, 6, 0},
 			bg = {1, 1, 1, 0.10} if is_chosen else {},
 			corner_radius = 4,
 		},
@@ -86,8 +92,14 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 		if ui.row("", {width = ui.fill(), align = .Center, gap = 8}) {
 			ui.box(
 				"",
-				{width = ui.points(64), font_size = 11},
-				BAND_TYPE_LABELS[int(band.type)],
+				{
+					width = ui.points(18),
+					font_family = .Mono,
+					font_size = 11,
+					text_color = band_type_color(band.type),
+					text_align = .Center,
+				},
+				fmt.tprintf("%d", index + 1),
 			)
 			ui.box(
 				"",
@@ -127,18 +139,6 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 				is_label_hidden = true,
 			)
 			if on.is_changed do mark_sound_dirty()
-
-			solo := kit.toggle_chip(
-				fmt.tprintf("solo_%d_%d", int(role), index),
-				&state.is_solo_on,
-				"Solo",
-				tone = .Neutral,
-			)
-			if solo.is_changed {
-				if state.is_solo_on do state.solo_band = ref
-				else do state.solo_band = {}
-				mark_playback_changed()
-			}
 		}
 	}
 }
@@ -164,8 +164,20 @@ build_chosen_band_box :: proc() {
 				width = ui.fill(),
 				weight = .Medium,
 			)
+			is_this_solo := state.is_solo_on && state.solo_band == state.chosen_band
+			solo := kit.toggle_chip("solo_chosen", &is_this_solo, "Solo", tone = .Neutral)
+			if solo.is_changed {
+				state.is_solo_on = is_this_solo
+				if is_this_solo do state.solo_band = state.chosen_band
+				else do state.solo_band = {}
+				mark_playback_changed()
+			}
 			delete := kit.button("delete_band", "Delete", size = .Small, tone = .Error, variant = .Ghost)
 			if delete.is_activated {
+				if state.is_solo_on && state.solo_band == state.chosen_band {
+					state.is_solo_on = false
+					state.solo_band = {}
+				}
 				remove_band(&config, state.chosen_band)
 				drop_band_choice()
 				mark_sound_dirty()

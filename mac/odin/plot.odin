@@ -29,7 +29,7 @@ ZOOM_IDS := [4]string{"all", "lows", "mids", "highs"}
 
 REGION_LABELS := [6]string{"Sub", "Bass", "Low mids", "Mids", "Presence", "Treble"}
 REGION_FREQUENCIES_HZ := [6][2]f64{{20, 60}, {60, 250}, {250, 500}, {500, 2000}, {2000, 6000}, {6000, 20_000}}
-FREQUENCY_TICKS_HZ := [8]f64{20, 50, 100, 500, 1000, 2000, 5000, 20_000}
+FREQUENCY_TICKS_HZ := [10]f64{20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000}
 STRONG_TICKS_HZ := [3]f64{100, 1000, 10_000}
 
 plot_state: struct {
@@ -73,11 +73,10 @@ build_plot :: proc() {
 	handle_plot_input(plot)
 
 	if ui.scope(plot) {
-		build_spectrum_bars_ui()
 		build_plot_labels(plot)
 	}
 
-	if plot_state.menu_ref.role == plot_state.menu_ref.role && plot_state.is_menu_open {
+	if plot_state.is_menu_open {
 		build_point_menu()
 	}
 }
@@ -109,7 +108,7 @@ handle_plot_input :: proc(plot: ^ui.Box) {
 		plot_state.menu_anchor = pointer
 	}
 
-	if signal.is_dragged && state.chosen_band.role == state.chosen_band.role {
+	if signal.is_dragged && state.has_chosen_band {
 		if !state.is_plot_dragging {
 			state.is_plot_dragging = true
 			state.drag_start_frequency_hz = band_frequency(state.chosen_band)
@@ -148,13 +147,15 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 		ui.box(
 			"",
 			{
-				flags      = {.Floating},
-				pos        = {3, y},
-				width      = ui.points(24),
-				font_family = .Mono,
-				font_size  = 9,
-				text_color = dim,
-				text_align = .Start,
+				flags         = {.Floating},
+				pos           = {3, y},
+				width         = ui.points(24),
+				font_family   = .Mono,
+				font_size     = 9,
+				text_color    = dim,
+				text_align    = .Start,
+				bg            = {0, 0, 0, 0.28},
+				corner_radius = 3,
 			},
 			text,
 		)
@@ -165,18 +166,20 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 		if tick_hz < range_hz[0] || tick_hz > range_hz[1] do continue
 
 		share := f32(math.ln(tick_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
-		x := clamp(share * size.x - 11, 1, size.x - 27)
+		x := clamp(share * size.x - 10, 0, size.x - 20)
 		label := fmt.tprintf("%.0f", tick_hz) if tick_hz < 1000 else fmt.tprintf("%.0fk", tick_hz / 1000)
 		ui.box(
 			"",
 			{
-				flags       = {.Floating},
-				pos         = {x, size.y - 14},
-				width       = ui.points(26),
-				font_family = .Mono,
-				font_size   = 9,
-				text_color  = dim,
-				text_align  = .Center,
+				flags         = {.Floating},
+				pos           = {x, size.y - 14},
+				width         = ui.points(20),
+				font_family   = .Mono,
+				font_size     = 9,
+				text_color    = dim,
+				text_align    = .Center,
+				bg            = {0, 0, 0, 0.28},
+				corner_radius = 3,
 			},
 			label,
 		)
@@ -190,9 +193,9 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 		for band in slot.layer.bands {
 			band_number += 1
 			share := f32(math.ln(band.frequency_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
-			x := share * size.x
+			x := clamp(share * size.x, 12, size.x - 12)
 			share_db := f32((band.gain_db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
-			y := (1 - share_db) * size.y
+			y := clamp((1 - share_db) * size.y, 8, size.y - 8)
 			ui.box(
 				"",
 				{
@@ -213,36 +216,27 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 plot_box_size :: proc() -> [2]f32 {
 	window := ui.window_size()
 
-	return {window.x - 24, PLOT_HEIGHT_PT}
+	return {window.x - 24, to_plot_height()}
 }
 
-// The bars behind the curve: the music at each pitch, dim enough to read the curve over.
-build_spectrum_bars_ui :: proc() {
+// The bars behind the curve: the music at each pitch, drawn under the labels.
+draw_spectrum :: proc(rect_px, clip_px: [4]f32, opacity: f32) {
 	if !spectrum.is_updated do return
 
-	size := plot_box_size()
-	bar_color := kit.with_opacity(kit.colors.base_content, 0.18)
+	bar_color := kit.with_opacity(kit.colors.base_content, 0.16 * opacity)
 	bar_count := len(spectrum.bars)
+	width := (rect_px.z - rect_px.x) / f32(bar_count)
 
 	for bar in 0 ..< bar_count {
-		share := f32(bar) / f32(bar_count)
-		x := share * size.x
-		// Neighbours touch, so a tone reads as one peak and not as stray lines.
-		width := size.x / f32(bar_count) + 0.5
-		height := spectrum.bars[bar] * size.y
+		height := spectrum.bars[bar] * (rect_px.w - rect_px.y)
 		if height < 1 do continue
-		right := min(x + max(width, 1), size.x)
 
-		ui.box(
-			fmt.tprintf("spectrum_%d", bar),
+		x := rect_px.x + f32(bar) * width
+		render.push(
 			{
-				flags         = {.Floating},
-				pos           = {x, size.y - height},
-				width         = ui.points(right - x),
-				height        = ui.points(height),
-				bg            = bar_color,
-				corner_radius = 1,
-				pointer       = .Passive,
+				rect = {x, rect_px.w - height, x + width + 0.5, rect_px.w},
+				color = bar_color,
+				clip = clip_px,
 			},
 		)
 	}
@@ -254,11 +248,12 @@ draw_plot :: proc(box: ^ui.Box, rect_px, clip_px: [4]f32, opacity: f32) {
 	range_hz := paint.range_hz
 
 	draw_grid(rect_px, clip_px, opacity, range_hz)
+	draw_spectrum(rect_px, clip_px, opacity)
 	draw_curve(rect_px, clip_px, opacity, paint)
 	draw_region_labels(rect_px, clip_px, opacity, range_hz)
 	draw_points(rect_px, clip_px, opacity, range_hz)
 
-	if state.is_plot_dragging && state.chosen_band.role == state.chosen_band.role {
+	if state.has_chosen_band {
 		draw_q_handles(rect_px, clip_px, opacity, range_hz, state.chosen_band)
 	}
 }
@@ -288,7 +283,8 @@ draw_grid :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 
 draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
 	// A column per sample joins its neighbour, so the curve needs no rotated instance.
-	curve_color := kit.with_opacity(kit.colors.primary, opacity)
+	// The acid of goui's icon marks the played curve, and nothing else in the panel.
+	curve_color := kit.with_opacity(kit.to_color(0xd4ff3f), opacity)
 	halo := [4]f32{0.0, 0.0, 0.0, 0.5 * opacity}
 	column_width := (rect_px.z - rect_px.x) / f32(PLOT_CURVE_POINT_COUNT - 1) + 1
 	previous_y := to_db_px(paint.samples_db[0], rect_px)
@@ -435,6 +431,10 @@ build_point_menu :: proc() {
 			mark_sound_dirty()
 		}
 		if kit.menu_item("delete", "Delete", tone = .Error).is_activated {
+			if state.is_solo_on && state.solo_band == plot_state.menu_ref {
+				state.is_solo_on = false
+				state.solo_band = {}
+			}
 			remove_band(&config, plot_state.menu_ref)
 			drop_band_choice()
 			mark_sound_dirty()
@@ -445,14 +445,17 @@ build_point_menu :: proc() {
 // The chosen band, or a zero ref when none is.
 choose_band :: proc(ref: Band_Ref) {
 	state.chosen_band = ref
+	state.has_chosen_band = true
+	state.is_chosen_box_due = true
 }
 
 drop_band_choice :: proc() {
 	state.chosen_band = Band_Ref{}
+	state.has_chosen_band = false
 }
 
 mark_sound_dirty :: proc() {
-	state.is_sound_dirty = true
+	mark_playback_changed()
 }
 
 band_frequency :: proc(ref: Band_Ref) -> f64 {

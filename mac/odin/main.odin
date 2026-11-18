@@ -23,6 +23,8 @@ State :: struct {
 	is_sound_dirty:   bool,
 	is_solo_on:       bool,
 	tab:              string,
+	has_chosen_band:  bool,
+	is_chosen_box_due: bool,
 	chosen_band:      Band_Ref,
 	solo_band:        Band_Ref,
 	is_plot_dragging: bool,
@@ -44,6 +46,8 @@ main :: proc() {
 	kit.appearance = .Dark
 	state = to_default_state()
 	config = new_config()
+
+	load_storage()
 
 	platform.make_status_item("goui", app.resource_path("icon16.png"))
 
@@ -88,6 +92,8 @@ frame :: proc() {
 		engine.set_sound(&audio_engine, to_sound())
 	}
 
+	save_pending_state()
+
 	// The engine needs frames while it builds, retries or runs, so its meters and watch move.
 	if state.is_power_on do ui.request_frame_after(100 * time.Millisecond)
 }
@@ -100,6 +106,7 @@ set_power :: proc(is_on: bool) {
 	if is_on do engine.start(&audio_engine)
 	else do engine.stop(&audio_engine)
 	state.is_sound_dirty = true
+	mark_sound_file_dirty()
 }
 
 toggle_panel :: proc() {
