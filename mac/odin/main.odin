@@ -2,6 +2,7 @@
 package main
 
 import "core:fmt"
+import "core:strings"
 import "core:time"
 import "engine"
 import "thor/app"
@@ -81,7 +82,41 @@ build_status_menu :: proc() -> []platform.Menu_Item {
 		append(&items, platform.Menu_Item{id = "sets", label = "Sets", children = children})
 	}
 
+	append(&items, platform.Menu_Item{id = "wide_panel", label = "Wide panel", is_checked = state.is_wide})
+	append(&items, platform.Menu_Item{id = "find_headphone", label = "Find headphone"})
+	append(&items, platform.Menu_Item{id = "copy_sound", label = "Copy whole sound"})
+	append(&items, platform.Menu_Item{id = "restart_engine", label = "Restart engine"})
+
 	return items[:]
+}
+
+// The played sound as AutoEQ text, for the clipboard.
+to_auto_eq_text :: proc() -> string {
+	sound := to_sound()
+	defer delete(sound.bands)
+
+	lines := make([dynamic]string, 0, len(sound.bands) + 1, context.temp_allocator)
+	append(&lines, fmt.tprintf("Preamp: %.1f dB", sound.preamp_db))
+
+	for band, index in sound.bands {
+		gain := ""
+		has_gain := band.type == .Peak || band.type == .Low_Shelf || band.type == .High_Shelf
+		if has_gain do gain = fmt.tprintf(" Gain %.1f dB", band.gain_db)
+
+		append(
+			&lines,
+			fmt.tprintf(
+				"Filter %d: ON %s Fc %.0f Hz%s Q %.2f",
+				index + 1,
+				STORED_BAND_TYPE_KEYS[int(band.type)],
+				band.frequency_hz,
+				gain,
+				band.q,
+			),
+		)
+	}
+
+	return strings.join(lines[:], "\n")
 }
 
 // The panel's frame. The menu bar item lives outside every window, so its state is read here.
@@ -104,6 +139,21 @@ frame :: proc() {
 	for &set, index in sound_sets {
 		if ui.is_menu_picked(fmt.tprintf("set_%d", index)) do apply_set(set.name)
 	}
+
+	if ui.is_menu_picked("wide_panel") {
+		state.is_wide = !state.is_wide
+		mark_storage_dirty()
+		rebuild_panel()
+	}
+	if ui.is_menu_picked("find_headphone") {
+		state.tab = "library"
+		library.page = "headphone"
+		mark_storage_dirty()
+		show_panel()
+		kit.focus_input(&library.search_input)
+	}
+	if ui.is_menu_picked("copy_sound") do platform.set_clipboard(to_auto_eq_text())
+	if ui.is_menu_picked("restart_engine") do engine.restart_by_hand(&audio_engine)
 
 	build_spectrum_bars()
 	build_panel()
