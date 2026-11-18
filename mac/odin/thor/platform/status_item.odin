@@ -95,9 +95,8 @@ set_status_menu :: proc(items: []Menu_Item) {
 	_status.picks.allocator = _state.allocator
 	for item in items do append(&_status.items, to_menu_item(item, _state.allocator))
 
-	menu := _make_status_menu()
-	_status.menu = menu
-	objc_send(nil, _status.item, "setMenu:", menu)
+	// The menu is popped up on a right click, so a left click still reaches the button's action.
+	_status.menu = _make_status_menu()
 }
 
 _make_status_menu :: proc() -> ^NS.Menu {
@@ -207,14 +206,6 @@ set_window_origin :: proc(window: ^Native_Window, top_left: [2]f32) {
 _pop_up_status_menu :: proc() {
 	if _status.menu == nil do return
 
-	// The menu drops below the item, left aligned with it, and AppKit keeps it on the screen.
-	bounds := objc_send(NS.Rect, _status.button, "bounds")
-	objc_send(
-		nil,
-		_status.menu,
-		"popUpMenuPositioning:atLocation:inView:",
-		rawptr(nil),
-		bounds.origin,
-		_status.button,
-	)
+	// The item places its menu under itself and AppKit keeps it on the screen.
+	objc_send(nil, _status.item, "popUpStatusItemMenu:", _status.menu)
 }
