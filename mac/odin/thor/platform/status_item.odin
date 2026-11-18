@@ -2,7 +2,6 @@ package platform
 
 import "base:intrinsics"
 import "core:fmt"
-import "core:slice"
 import "core:strings"
 import NS "core:sys/darwin/Foundation"
 
@@ -42,6 +41,8 @@ _status: struct {
 	// The items the app last asked for, so a pick's tag maps back to its id.
 	items:      [dynamic]Menu_Item,
 	views:      [dynamic]^NS.MenuItem,
+	// Every pickable id, in the order the views carry as their tag.
+	picks:      [dynamic]string,
 	is_clicked: bool,
 }
 
@@ -82,29 +83,17 @@ make_status_item :: proc(app_name: string, icon_path: string) {
 // ui.is_menu_picked(item.id).
 set_status_menu :: proc(items: []Menu_Item) {
 	if _headless.is_on || _status.item == nil do return
-	if slice.equal(items, _status.items[:]) do return
+	if _menu_items_equal(items, _status.items[:]) do return
 
-	for item in _status.items {
-		delete(item.id, _state.allocator)
-		delete(item.label, _state.allocator)
-	}
+	for item in _status.items do free_menu_item(item, _state.allocator)
 	clear(&_status.views)
 	clear(&_status.items)
+	clear(&_status.picks)
 
 	_status.items.allocator = _state.allocator
 	_status.views.allocator = _state.allocator
-	for item in items {
-		append(
-			&_status.items,
-			Menu_Item {
-				strings.clone(item.id, _state.allocator),
-				strings.clone(item.label, _state.allocator),
-				item.key,
-				item.modifiers,
-				item.is_checked,
-			},
-		)
-	}
+	_status.picks.allocator = _state.allocator
+	for item in items do append(&_status.items, to_menu_item(item, _state.allocator))
 
 	menu := _make_status_menu()
 	_status.menu = menu
@@ -115,9 +104,7 @@ _make_status_menu :: proc() -> ^NS.Menu {
 	title := NS.String.alloc()->initWithOdinString("")
 	menu := NS.Menu.alloc()->initWithTitle(title)
 
-	for item, index in _status.items {
-		NS.Menu_addItem(menu, _to_status_menu_view(item, index))
-	}
+	for &item in _status.items do _add_status_item(menu, &item)
 
 	NS.Menu_addItem(menu, NS.MenuItem_separatorItem())
 	quit := _add_item(
@@ -131,18 +118,34 @@ _make_status_menu :: proc() -> ^NS.Menu {
 	return menu
 }
 
-_to_status_menu_view :: proc(item: Menu_Item, index: int) -> ^NS.MenuItem {
+_add_status_item :: proc(menu: ^NS.Menu, item: ^Menu_Item) {
 	title := NS.String.alloc()->initWithOdinString(item.label)
+
+	if len(item.children) > 0 {
+		view := NS.MenuItem.alloc()->initWithTitle(
+			title,
+			nil,
+			NS.String.alloc()->initWithOdinString(""),
+		)
+		submenu := NS.Menu.alloc()->initWithTitle(title)
+		for &child in item.children do _add_status_item(submenu, &child)
+		NS.MenuItem_setSubmenu(view, submenu)
+		NS.Menu_addItem(menu, view)
+
+		return
+	}
+
 	view := NS.MenuItem.alloc()->initWithTitle(
 		title,
 		intrinsics.objc_find_selector("statusPick:"),
 		NS.String.alloc()->initWithOdinString(""),
 	)
 	NS.MenuItem_setTarget(view, _state.target)
-	objc_send(nil, view, "setTag:", NS.Integer(index))
+	objc_send(nil, view, "setTag:", NS.Integer(len(_status.picks)))
 	if item.is_checked do objc_send(nil, view, "setState:", NS.Integer(1))
+	NS.Menu_addItem(menu, view)
 
-	return view
+	append(&_status.picks, strings.clone(item.id, _state.allocator))
 }
 
 // The item's icon, dimmed as the app draws its own off state.

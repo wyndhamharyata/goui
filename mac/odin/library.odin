@@ -291,7 +291,7 @@ apply_set :: proc(name: string) {
 
 	drop_band_choice()
 	mark_playback_changed()
-	kit.show_toast(fmt.tprintf("Applied %s", name))
+	if state.is_panel_open do kit.show_toast(fmt.tprintf("Applied %s", name))
 }
 
 // A Set names its presets, so every layer with bands must be a saved preset with no edits.

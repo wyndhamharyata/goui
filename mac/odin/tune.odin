@@ -217,7 +217,9 @@ build_type_select :: proc(band: ^Band) {
 	options := make([]kit.Option, len(BAND_TYPES), context.temp_allocator)
 	for label, index in BAND_TYPE_LABELS do options[index] = {id = label, label = label}
 
-	if kit.select("band_type", &type_id, options[:], size = .Small).is_changed {
+	picker := kit.select("band_type", &type_id, options[:], size = .Small)
+	picker.box.label = "Type"
+	if picker.is_changed {
 		for label, index in BAND_TYPE_LABELS {
 			if label == type_id do band.type = BAND_TYPES[index]
 		}

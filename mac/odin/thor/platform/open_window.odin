@@ -2,9 +2,9 @@ package platform
 
 import "../mac"
 import "base:intrinsics"
+import "core:mem"
 import "base:runtime"
 import "core:fmt"
-import "core:slice"
 import "core:strings"
 import NS "core:sys/darwin/Foundation"
 import MTL "vendor:darwin/Metal"
@@ -45,6 +45,8 @@ Menu_Item :: struct {
 	key:        Key,
 	modifiers:  Modifiers,
 	is_checked: bool,
+	// A parent item shows these in its submenu and takes no pick of its own.
+	children:   []Menu_Item,
 }
 
 // The app menu, and the items the app put in it, so a frame with the same items changes nothing.
@@ -436,15 +438,49 @@ install_menu :: proc(app_name: string, has_zoom: bool) {
 	objc_send(nil, _state.app, "setWindowsMenu:", window_menu)
 }
 
+// True when two menus hold the same rows, their submenus included.
+_menu_items_equal :: proc(first, second: []Menu_Item) -> bool {
+	if len(first) != len(second) do return false
+
+	for item, index in first {
+		other := second[index]
+		if item.id != other.id || item.label != other.label do return false
+		if item.key != other.key || item.modifiers != other.modifiers do return false
+		if item.is_checked != other.is_checked do return false
+		if !_menu_items_equal(item.children, other.children) do return false
+	}
+
+	return true
+}
+
+to_menu_item :: proc(item: Menu_Item, allocator: mem.Allocator) -> Menu_Item {
+	children := make([]Menu_Item, len(item.children), allocator)
+	for child, index in item.children do children[index] = to_menu_item(child, allocator)
+
+	return {
+		id = strings.clone(item.id, allocator),
+		label = strings.clone(item.label, allocator),
+		key = item.key,
+		modifiers = item.modifiers,
+		is_checked = item.is_checked,
+		children = children,
+	}
+}
+
+free_menu_item :: proc(item: Menu_Item, allocator: mem.Allocator) {
+	for child in item.children do free_menu_item(child, allocator)
+
+	delete(item.children, allocator)
+	delete(item.id, allocator)
+	delete(item.label, allocator)
+}
+
 // Puts items at the top of the app menu, over a separator, in place of the last ones when they differ.
 _set_app_menu_items :: proc(items: []Menu_Item) {
-	if _app_menu.menu == nil || slice.equal(items, _app_menu.items[:]) do return
+	if _app_menu.menu == nil || _menu_items_equal(items, _app_menu.items[:]) do return
 
 	for view in _app_menu.views do objc_send(nil, _app_menu.menu, "removeItem:", view)
-	for item in _app_menu.items {
-		delete(item.id, _state.allocator)
-		delete(item.label, _state.allocator)
-	}
+	for item in _app_menu.items do free_menu_item(item, _state.allocator)
 	clear(&_app_menu.views)
 	clear(&_app_menu.items)
 	_app_menu.items.allocator = _state.allocator
@@ -454,16 +490,7 @@ _set_app_menu_items :: proc(items: []Menu_Item) {
 		view := _to_app_menu_view(item, index)
 		NS.Menu_insertItem(_app_menu.menu, view, NS.Integer(index))
 		append(&_app_menu.views, view)
-		append(
-			&_app_menu.items,
-			Menu_Item {
-				strings.clone(item.id, _state.allocator),
-				strings.clone(item.label, _state.allocator),
-				item.key,
-				item.modifiers,
-				item.is_checked,
-			},
-		)
+		append(&_app_menu.items, to_menu_item(item, _state.allocator))
 	}
 
 	if len(items) == 0 do return

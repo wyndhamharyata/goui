@@ -279,7 +279,7 @@ _Target_statusPick :: proc "c" (self: ^_Target, item: ^NS.MenuItem) {
 	context = _state.odin_context
 
 	index := int(objc_send(NS.Integer, item, "tag"))
-	if index < 0 || index >= len(_status.items) do return
+	if index < 0 || index >= len(_status.picks) do return
 
 	window := _find_key_window()
 	if window == nil && len(_state.windows) > 0 do window = _state.windows[0]
@@ -287,7 +287,7 @@ _Target_statusPick :: proc "c" (self: ^_Target, item: ^NS.MenuItem) {
 
 	append(
 		&window.events,
-		Menu_Pick{strings.clone(_status.items[index].id, _event_allocator(window))},
+		Menu_Pick{strings.clone(_status.picks[index], _event_allocator(window))},
 	)
 	_request_frame_of(window)
 }

@@ -1,6 +1,7 @@
 // goui for Mac: a menu bar item, one panel, and the engine that plays the Mac's sound.
 package main
 
+import "core:fmt"
 import "core:time"
 import "engine"
 import "thor/app"
@@ -61,6 +62,28 @@ main :: proc() {
 	app.run(window_config, frame)
 }
 
+// The menu bar's items: the power switch, the panel, and one row per Set with the playing one ticked.
+build_status_menu :: proc() -> []platform.Menu_Item {
+	items := make([dynamic]platform.Menu_Item, 0, 4, context.temp_allocator)
+	append(&items, platform.Menu_Item{id = "turn_goui_off", label = "Turn goui off" if state.is_power_on else "Turn goui on"})
+	append(&items, platform.Menu_Item{id = "open_panel", label = "Open panel"})
+
+	if len(sound_sets) > 0 {
+		playing := find_playing_set_name()
+		children := make([]platform.Menu_Item, len(sound_sets), context.temp_allocator)
+		for &set, index in sound_sets {
+			children[index] = platform.Menu_Item {
+				id         = fmt.tprintf("set_%d", index),
+				label      = set.name,
+				is_checked = set.name == playing,
+			}
+		}
+		append(&items, platform.Menu_Item{id = "sets", label = "Sets", children = children})
+	}
+
+	return items[:]
+}
+
 // The panel's frame. The menu bar item lives outside every window, so its state is read here.
 frame :: proc() {
 	engine.tick(&audio_engine)
@@ -68,15 +91,7 @@ frame :: proc() {
 	// The panel's close button closes its window, so the open state follows the window.
 	if !app.is_window_open(app.MAIN_WINDOW) do state.is_panel_open = false
 
-	platform.set_status_menu(
-		{
-			{
-				id = "turn_goui_off",
-				label = "Turn goui off" if state.is_power_on else "Turn goui on",
-			},
-			{id = "open_panel", label = "Open panel"},
-		},
-	)
+	platform.set_status_menu(build_status_menu())
 	platform.set_status_item_dimmed(!state.is_power_on)
 
 	if platform.is_status_clicked() do toggle_panel()
@@ -85,6 +100,10 @@ frame :: proc() {
 		set_power(!state.is_power_on)
 	}
 	if ui.is_menu_picked("open_panel") do show_panel()
+
+	for &set, index in sound_sets {
+		if ui.is_menu_picked(fmt.tprintf("set_%d", index)) do apply_set(set.name)
+	}
 
 	build_spectrum_bars()
 	build_panel()
