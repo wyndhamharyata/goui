@@ -78,7 +78,7 @@ Run one app at a time, as the section on two apps says.
 | --- | --- |
 | `config.json` | The power switch and the stored sound |
 | `storage.json` | The panel state, the layers, the presets and the Sets |
-| `autoeq-index.json` | The AutoEQ search index |
+| `autoeq-index.json` | The AutoEQ search index. The app reads the Swift app's file, or fetches INDEX.md once when it is missing |
 
 Both files are read at launch and written 250 ms after a change. A key this app does not know is
 kept as it was, so `autoEqIndexAt` and `hasCaptured` stay. A file that cannot be read is renamed
@@ -118,6 +118,9 @@ the step that needs it comes. A piece moves into the `thor/` repo only when a se
 3. Place a `.Panel` window at a screen point, under the menu bar item. `open_window` gains a
    position.
 4. An open-file panel for Import. `NSOpenPanel` through `objc_send`, the same pattern.
+5. A submenu in the menu bar item. `Menu_Item` gains children, and the status menu builds an
+   `NSMenu` for a parent row. A pick's tag indexes one flat list of ids, so a nested row maps
+   back to its own id.
 
 The clipboard and the monospaced font already exist in thor. `platform.read_clipboard` and
 `font_family = .Mono` cover the layer menu and the readouts.
@@ -244,11 +247,18 @@ Each step starts only when it is asked for, and ends with a commit.
    hand checks the listeners.
 4. Full panel. Done: the graph with draggable points and Q handles, the three tabs, the band
    table with the chosen band's box, A/B with Level match, the Library with a page per layer, the
-   presets and the Sets, the wide form, and the stored sound with the stored panel. The journeys
-   hold eight cases, and one of them reads the written `storage.json` back.
+   presets, the starter sounds and the Sets, the AutoEQ search over 8850 measurements, the targets
+   and the fitted bands that move from one to another, the wide form, the Sets submenu in the menu
+   bar, and the stored sound with the stored panel. The journeys hold eleven cases. One reads the
+   written `storage.json` back, one holds the index and its search rows, and one holds the AutoEQ
+   file parse.
 
-   Left: the AutoEQ search with the headphone measurements and the targets, the starter sounds,
-   the Sets submenu in the menu bar, and the output-device change by hand.
+   The target picker lives on the Library's Headphone page, under the page tabs, in place of the
+   headphone pop-up the design names. The page already holds the search, and a select inside the
+   Listen picker would need a second level in a control thor does not nest.
+
+   Left: the output-device change by hand. The display was locked, and macOS refused a default
+   output switch in that state.
 5. The switch. Only when it is asked for. This app takes the `goui.app` bundle, the LaunchAgent,
    the installer, `goui set` and the update flow. The Swift app and `mac/web/` are deleted, and
    the C render goes with them.
