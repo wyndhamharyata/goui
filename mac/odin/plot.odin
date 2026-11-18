@@ -1,0 +1,583 @@
+// The curve: the played bands summed, drawn on a log frequency axis with draggable points.
+package main
+
+import "core:fmt"
+import "core:math"
+import "engine"
+import "thor/kit"
+import "thor/render"
+import "thor/ui"
+
+PLOT_MIN_DB :: -15.0
+PLOT_MAX_DB :: 15.0
+PLOT_CURVE_POINT_COUNT :: 240
+PLOT_POINT_RADIUS_PT :: 9.0
+PLOT_POINT_HIT_PT :: 14.0
+Q_HANDLE_HALF_WIDTH_PT :: 34.0
+Q_HANDLE_SIZE_PT :: 10.0
+
+Zoom :: enum {
+	All,
+	Lows,
+	Mids,
+	Highs,
+}
+
+ZOOM_RANGES_HZ := [4][2]f64{{20, 20_000}, {20, 250}, {250, 2000}, {2000, 20_000}}
+ZOOM_LABELS := [4]string{"All", "Lows", "Mids", "Highs"}
+
+REGION_LABELS := [6]string{"Sub", "Bass", "Low mids", "Mids", "Presence", "Treble"}
+REGION_FREQUENCIES_HZ := [6][2]f64{{20, 60}, {60, 250}, {250, 500}, {500, 2000}, {2000, 6000}, {6000, 20_000}}
+FREQUENCY_TICKS_HZ := [8]f64{20, 50, 100, 500, 1000, 2000, 5000, 20_000}
+STRONG_TICKS_HZ := [3]f64{100, 1000, 10_000}
+
+plot_state: struct {
+	zoom:          Zoom,
+	role:          Layer_Role,
+	is_dragging:   bool,
+	drag_handle:   int,
+	dragged_band:  Band_Ref,
+	readout_text:  string,
+	readout_at:    [2]f32,
+	menu_ref:      Band_Ref,
+	is_menu_open:  bool,
+	menu_anchor:   [2]f32,
+}
+
+Plot_Paint :: struct {
+	range_hz:   [2]f64,
+	samples_hz: [PLOT_CURVE_POINT_COUNT]f64,
+	samples_db: [PLOT_CURVE_POINT_COUNT]f64,
+}
+
+build_plot :: proc() {
+	plot := ui.box(
+		"plot",
+		{
+			width = ui.fill(),
+			height = ui.fill(),
+			corner_radius = 10,
+			bg = {0, 0, 0, 0.16},
+			pointer = .Click,
+			cursor = .Crosshair,
+		},
+	)
+	plot.label = "EQ curve"
+
+	paint := new(Plot_Paint, context.temp_allocator)
+	paint^ = {range_hz = ZOOM_RANGES_HZ[int(plot_state.zoom)]}
+	build_plot_samples(paint)
+	plot.draw, plot.data = draw_plot, paint
+
+	handle_plot_input(plot)
+
+	if ui.scope(plot) {
+		build_plot_curve(plot)
+		build_plot_labels(plot)
+	}
+
+	if plot_state.menu_ref.role == plot_state.menu_ref.role && plot_state.is_menu_open {
+		build_point_menu()
+	}
+}
+
+handle_plot_input :: proc(plot: ^ui.Box) {
+	signal := ui.signal(plot)
+	rect := plot.rect
+
+	pointer := ui.pointer_pos()
+	pointer_hz := to_pointer_hz(pointer.x, rect, ZOOM_RANGES_HZ[int(plot_state.zoom)])
+	pointer_db := to_pointer_db(pointer.y, rect)
+	hit, has_hit := find_point_at(pointer, rect)
+
+	if signal.is_activated && !state.is_plot_dragging {
+		if has_hit {
+			choose_band(hit)
+		} else if signal.count >= 2 {
+			ref := add_band(&config, plot_state.role, new_band(pointer_hz, pointer_db))
+			choose_band(ref)
+			mark_sound_dirty()
+		} else {
+			drop_band_choice()
+		}
+	}
+
+	if signal.is_secondary && has_hit {
+		plot_state.menu_ref = hit
+		plot_state.is_menu_open = true
+		plot_state.menu_anchor = pointer
+	}
+
+	if signal.is_dragged && state.chosen_band.role == state.chosen_band.role {
+		if !state.is_plot_dragging {
+			state.is_plot_dragging = true
+			state.drag_start_frequency_hz = band_frequency(state.chosen_band)
+			state.drag_start_gain_db = band_gain(state.chosen_band)
+		}
+		move_chosen_band(signal.drag, pointer, rect)
+	}
+	if state.is_plot_dragging && !signal.is_held {
+		state.is_plot_dragging = false
+		mark_sound_dirty()
+	}
+}
+
+build_plot_samples :: proc(paint: ^Plot_Paint) {
+	played := list_played_bands(&config)
+
+	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
+		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
+		frequency_hz := paint.range_hz[0] * math.pow(paint.range_hz[1] / paint.range_hz[0], f64(share))
+		paint.samples_hz[index] = frequency_hz
+		paint.samples_db[index] = response_db_at(played, frequency_hz)
+	}
+}
+
+// The curve as short floating segments, drawn in the UI's own coordinates.
+build_plot_curve :: proc(plot: ^ui.Box) {
+	size := plot.size
+	if size.x <= 0 || size.y <= 0 do return
+
+	played := list_played_bands(&config)
+	start_y := f32(-1)
+	previous_x := f32(0)
+	previous_y := f32(0)
+
+	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
+		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
+		frequency_hz := ZOOM_RANGES_HZ[int(plot_state.zoom)][0] * math.pow(
+			ZOOM_RANGES_HZ[int(plot_state.zoom)][1] / ZOOM_RANGES_HZ[int(plot_state.zoom)][0],
+			f64(share),
+		)
+		db := response_db_at(played, frequency_hz)
+		x := share * size.x
+		y := (1 - f32((db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))) * size.y
+
+		if start_y < 0 {
+			start_y = y
+			previous_x = x
+			previous_y = y
+			continue
+		}
+
+		top := min(y, previous_y)
+		height := max(abs(y - previous_y), 2)
+		ui.box(
+			fmt.tprintf("curve_%d", index),
+			{
+				flags         = {.Floating},
+				pos           = {previous_x - 1, top - 1},
+				width         = ui.points(x - previous_x + 2),
+				height        = ui.points(height + 2),
+				bg            = kit.colors.primary,
+				corner_radius = 1,
+				pointer       = .Passive,
+			},
+		)
+		previous_x = x
+		previous_y = y
+	}
+}
+
+// The axis labels and the point numbers sit over the curve as floating text boxes.
+build_plot_labels :: proc(plot: ^ui.Box) {
+	size := plot.size
+	dim := kit.with_opacity(kit.colors.base_content, 0.55)
+
+	db_ticks := [5]f64{-12, -6, 0, 6, 12}
+	for db in db_ticks {
+		share := f32((db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
+		y := (1 - share) * size.y - 6
+		text := "0" if db == 0 else fmt.tprintf("%+.0f", db)
+		ui.box(
+			"",
+			{
+				flags      = {.Floating},
+				pos        = {3, y},
+				width      = ui.points(24),
+				font_family = .Mono,
+				font_size  = 9,
+				text_color = dim,
+				text_align = .Start,
+			},
+			text,
+		)
+	}
+
+	range_hz := ZOOM_RANGES_HZ[int(plot_state.zoom)]
+	for tick_hz in FREQUENCY_TICKS_HZ {
+		if tick_hz < range_hz[0] || tick_hz > range_hz[1] do continue
+
+		share := f32(math.ln(tick_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
+		x := clamp(share * size.x - 11, 1, size.x - 27)
+		label := fmt.tprintf("%.0f", tick_hz) if tick_hz < 1000 else fmt.tprintf("%.0fk", tick_hz / 1000)
+		ui.box(
+			"",
+			{
+				flags       = {.Floating},
+				pos         = {x, size.y - 14},
+				width       = ui.points(26),
+				font_family = .Mono,
+				font_size   = 9,
+				text_color  = dim,
+				text_align  = .Center,
+			},
+			label,
+		)
+	}
+
+	band_number := 0
+	for role in LAYER_ROLES {
+		slot := &config.layers[int(role)]
+		if !slot.has_layer do continue
+
+		for band in slot.layer.bands {
+			band_number += 1
+			share := f32(math.ln(band.frequency_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
+			x := share * size.x
+			share_db := f32((band.gain_db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
+			y := (1 - share_db) * size.y
+			ui.box(
+				"",
+				{
+					flags       = {.Floating},
+					pos         = {x - 12, y - 6},
+					width       = ui.points(24),
+					font_family = .Mono,
+					font_size   = 9,
+					text_align  = .Center,
+				},
+				fmt.tprintf("%d", band_number),
+			)
+		}
+	}
+}
+
+// The curve, the grid and the points, in pixels, after the frame is built.
+draw_plot :: proc(box: ^ui.Box, rect_px, clip_px: [4]f32, opacity: f32) {
+	paint := cast(^Plot_Paint) box.data
+	range_hz := paint.range_hz
+
+	draw_grid(rect_px, clip_px, opacity, range_hz)
+	draw_curve(rect_px, clip_px, opacity, paint)
+	draw_region_labels(rect_px, clip_px, opacity, range_hz)
+	draw_points(rect_px, clip_px, opacity, range_hz)
+
+	if state.is_plot_dragging && state.chosen_band.role == state.chosen_band.role {
+		draw_q_handles(rect_px, clip_px, opacity, range_hz, state.chosen_band)
+	}
+}
+
+draw_grid :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
+	line_color := kit.with_opacity(kit.colors.base_content, 0.12 * opacity)
+	strong_color := kit.with_opacity(kit.colors.base_content, 0.22 * opacity)
+	zero_color := kit.with_opacity(kit.colors.base_content, 0.3 * opacity)
+	thickness := ui.to_px(1)
+
+	for tick_hz in FREQUENCY_TICKS_HZ {
+		if tick_hz < range_hz[0] || tick_hz > range_hz[1] do continue
+
+		x := to_frequency_px(tick_hz, rect_px, range_hz)
+		is_strong := tick_hz == 100 || tick_hz == 1000 || tick_hz == 10_000
+		color := strong_color if is_strong else line_color
+		push_line({x, rect_px.y}, {x, rect_px.w}, thickness, color, clip_px)
+	}
+
+	db_ticks := [5]f64{-12, -6, 0, 6, 12}
+	for db in db_ticks {
+		y := to_db_px(db, rect_px)
+		color := zero_color if db == 0 else line_color
+		push_line({rect_px.x, y}, {rect_px.z, y}, thickness, color, clip_px)
+	}
+}
+
+draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
+	curve_color := kit.with_opacity(kit.colors.primary, opacity)
+	halo := [4]f32{0.0, 0.0, 0.0, 0.5 * opacity}
+	thickness := ui.to_px(2)
+	halo_thickness := ui.to_px(3.5)
+
+	previous: [2]f32
+	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
+		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
+		x := rect_px.x + share * (rect_px.z - rect_px.x)
+		y := to_db_px(paint.samples_db[index], rect_px)
+		point := [2]f32{x, y}
+
+		if index > 0 {
+			push_line(previous, point, halo_thickness, halo, clip_px)
+			push_line(previous, point, thickness, curve_color, clip_px)
+		}
+		previous = point
+	}
+}
+
+// The summed gain of the played bands at one frequency, in dB.
+response_db_at :: proc(bands: []engine.Band, frequency_hz: f64) -> f64 {
+	total := 0.0
+	frequency := frequency_hz
+	magnitude: f64
+
+	for band in bands {
+		render_band, ok, _ := engine.to_render_band(band)
+		if !ok do continue
+
+		engine.render_band_response(render_band, 48_000, {frequency}, {magnitude})
+		total += 20 * math.log10(max(magnitude, 1e-9))
+	}
+
+	return total
+}
+
+draw_region_labels :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
+	// The labels sit under the plot, so the frame draws them outside the curve's area.
+	_ = rect_px
+	_ = clip_px
+	_ = opacity
+	_ = range_hz
+}
+
+draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
+	for role in LAYER_ROLES {
+		slot := &config.layers[int(role)]
+		if !slot.has_layer do continue
+
+		for band, index in slot.layer.bands {
+			x := to_frequency_px(band.frequency_hz, rect_px, range_hz)
+			y := to_db_px(band.gain_db, rect_px)
+			radius := ui.to_px(PLOT_POINT_RADIUS_PT)
+			ref := Band_Ref{role, index}
+			is_chosen := ref == state.chosen_band
+			type_color := band_type_color(band.type)
+			ring := {1, 1, 1, 0.9 * opacity} if is_chosen else kit.with_opacity(type_color, 0.95 * opacity)
+
+			render.push(
+				{
+					rect = {x - radius, y - radius, x + radius, y + radius},
+					color = kit.with_opacity(type_color, 0.35 * opacity),
+					corner_radius = {radius, radius, radius, radius},
+					clip = clip_px,
+				},
+			)
+			render.push(
+				{
+					rect = {x - radius + 1, y - radius + 1, x + radius - 1, y + radius - 1},
+					color = type_color,
+					corner_radius = {radius, radius, radius, radius},
+					clip = clip_px,
+				},
+			)
+			render.push(
+				{
+					rect = {x - radius, y - radius, x + radius, y + radius},
+					color = {0, 0, 0, 0},
+					border_color = ring,
+					border_width = ui.to_px(1.5),
+					corner_radius = {radius, radius, radius, radius},
+					clip = clip_px,
+				},
+			)
+		}
+	}
+}
+
+draw_q_handles :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64, ref: Band_Ref) {
+	band, ok := find_band(&config, ref)
+	if !ok || band.type != .Peak do return
+
+	x := to_frequency_px(band.frequency_hz, rect_px, range_hz)
+	y := to_db_px(band.gain_db, rect_px)
+	half := ui.to_px(Q_HANDLE_SIZE_PT) / 2
+	offset := ui.to_px(Q_HANDLE_HALF_WIDTH_PT)
+	color := [4]f32{1, 1, 1, 0.9 * opacity}
+
+	sides := [2]f32{-1, 1}
+	for side in sides {
+		center := x + side * offset
+		render.push(
+			{
+				rect = {center - half, y - half, center + half, y + half},
+				color = color,
+				corner_radius = {1, 1, 1, 1},
+				clip = clip_px,
+			},
+		)
+	}
+}
+
+build_point_menu :: proc() {
+	band, ok := find_band(&config, plot_state.menu_ref)
+	if !ok {
+		plot_state.is_menu_open = false
+		return
+	}
+
+	anchor := ui.Target(plot_state.menu_anchor)
+	if kit.menu("point_menu", &plot_state.is_menu_open, anchor, ui.points(180)) {
+		solo_label := "Solo" if state.solo_band == plot_state.menu_ref else "Solo this band"
+		if kit.menu_item("solo", solo_label).is_activated {
+			state.solo_band = plot_state.menu_ref if state.solo_band != plot_state.menu_ref else Band_Ref{}
+			mark_sound_dirty()
+		}
+		on_label := "Turn off" if band.on else "Turn on"
+		if kit.menu_item("on", on_label).is_activated {
+			band.on = !band.on
+			mark_sound_dirty()
+		}
+		if kit.menu_item("delete", "Delete", tone = .Error).is_activated {
+			remove_band(&config, plot_state.menu_ref)
+			drop_band_choice()
+			mark_sound_dirty()
+		}
+	}
+}
+
+// The chosen band, or a zero ref when none is.
+choose_band :: proc(ref: Band_Ref) {
+	state.chosen_band = ref
+}
+
+drop_band_choice :: proc() {
+	state.chosen_band = Band_Ref{}
+}
+
+mark_sound_dirty :: proc() {
+	state.is_sound_dirty = true
+}
+
+band_frequency :: proc(ref: Band_Ref) -> f64 {
+	band, ok := find_band(&config, ref)
+	if !ok do return 0
+
+	return band.frequency_hz
+}
+
+band_gain :: proc(ref: Band_Ref) -> f64 {
+	band, ok := find_band(&config, ref)
+	if !ok do return 0
+
+	return band.gain_db
+}
+
+move_chosen_band :: proc(drag: [2]f32, pointer: [2]f32, rect: [4]f32) {
+	band, ok := find_band(&config, state.chosen_band)
+	if !ok do return
+
+	shift_held := ui.is_key_down(.Shift) || ui.is_key_down(.Right_Shift)
+	fine := 0.25 if shift_held else 1.0
+	range_hz := ZOOM_RANGES_HZ[int(plot_state.zoom)]
+
+	pointer_hz := to_pointer_hz(pointer.x, rect, range_hz)
+	is_fine := fine < 1
+
+	if is_fine {
+		band.frequency_hz = state.drag_start_frequency_hz * math.pow(pointer_hz / max(state.drag_start_frequency_hz, 1e-6), 0.25)
+	} else {
+		band.frequency_hz = clamp(pointer_hz, BAND_FREQUENCY_MIN_HZ, BAND_FREQUENCY_MAX_HZ)
+	}
+
+	pointer_db := to_pointer_db(pointer.y, rect)
+	if is_fine {
+		band.gain_db = state.drag_start_gain_db + (pointer_db - state.drag_start_gain_db) * 0.25
+	} else {
+		band.gain_db = clamp(pointer_db, PLOT_MIN_DB, PLOT_MAX_DB)
+	}
+
+	plot_state.readout_text = fmt.tprintf("%.0f Hz  %+.1f dB  Q %.2f", band.frequency_hz, band.gain_db, band.q)
+	plot_state.readout_at = pointer
+}
+
+find_point_at :: proc(pointer: [2]f32, rect: [4]f32) -> (ref: Band_Ref, ok: bool) {
+	best_distance := ui.to_px(PLOT_POINT_HIT_PT)
+	range_hz := ZOOM_RANGES_HZ[int(plot_state.zoom)]
+
+	for role in LAYER_ROLES {
+		slot := &config.layers[int(role)]
+		if !slot.has_layer do continue
+
+		for band, index in slot.layer.bands {
+			x := to_frequency_px(band.frequency_hz, rect, range_hz)
+			y := to_db_px(band.gain_db, rect)
+			distance := math.sqrt((pointer.x - x) * (pointer.x - x) + (pointer.y - y) * (pointer.y - y))
+			if distance <= best_distance {
+				best_distance = distance
+				ref = {role, index}
+				ok = true
+			}
+		}
+	}
+
+	return
+}
+
+to_frequency_px :: proc(frequency_hz: f64, rect: [4]f32, range_hz: [2]f64) -> f32 {
+	share := math.ln(frequency_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0])
+
+	return rect.x + f32(clamp(share, 0, 1)) * (rect.z - rect.x)
+}
+
+to_db_px :: proc(db: f64, rect: [4]f32) -> f32 {
+	share := (db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB)
+
+	return rect.w - f32(clamp(share, 0, 1)) * (rect.w - rect.y)
+}
+
+to_pointer_hz :: proc(pointer_x: f32, rect: [4]f32, range_hz: [2]f64) -> f64 {
+	share := clamp((pointer_x - rect.x) / max(rect.z - rect.x, 1), 0, 1)
+
+	return range_hz[0] * math.pow(range_hz[1] / range_hz[0], f64(share))
+}
+
+to_pointer_db :: proc(pointer_y: f32, rect: [4]f32) -> f64 {
+	share := clamp((rect.w - pointer_y) / max(rect.w - rect.y, 1), 0, 1)
+
+	return PLOT_MIN_DB + f64(share) * (PLOT_MAX_DB - PLOT_MIN_DB)
+}
+
+push_line :: proc(from, to: [2]f32, thickness: f32, color: [4]f32, clip: [4]f32) {
+	dx := to.x - from.x
+	dy := to.y - from.y
+	length := math.sqrt(dx * dx + dy * dy)
+	if length <= 0 do return
+
+	half_thickness := thickness / 2
+	center := [2]f32{(from.x + to.x) / 2, (from.y + to.y) / 2}
+
+	render.push(
+		{
+			rect = {
+				center.x - length / 2,
+				center.y - half_thickness,
+				center.x + length / 2,
+				center.y + half_thickness,
+			},
+			color = color,
+			corner_radius = {half_thickness, half_thickness, half_thickness, half_thickness},
+			rotation = math.atan2(dy, dx),
+			clip = clip,
+		},
+	)
+}
+
+band_type_color :: proc(kind: engine.Band_Type) -> [4]f32 {
+	switch kind {
+	case .Peak:
+		return kit.to_color(0x8f7bff)
+	case .Low_Shelf:
+		return kit.to_color(0x6fb7ff)
+	case .High_Shelf:
+		return kit.to_color(0x6fd0ff)
+	case .Low_Pass:
+		return kit.to_color(0x7fd8ff)
+	case .High_Pass:
+		return kit.to_color(0xffb36f)
+	case .Band_Pass:
+		return kit.to_color(0xff8fb3)
+	case .Notch:
+		return kit.to_color(0xffd36f)
+	case .All_Pass:
+		return kit.to_color(0xb3ff9f)
+	}
+
+	return {1, 1, 1, 1}
+}

@@ -1,0 +1,1056 @@
+/* The Mac parts only. The doc-, ui- and plot- rules come from ux-proposals.css, which the page links first. */
+
+/* The glass tokens. They also map the house ink tokens to tints, so a house rule never paints an opaque fill. */
+.pn-frame--mac,
+#token-palette {
+  --glass-tint: rgb(18 18 22 / 0.46);
+  --glass-flat: #0e0e10;
+  --glass-sheet: rgb(30 30 36 / 0.66);
+  --glass-edge: rgb(255 255 255 / 0.3);
+  --glass-veil: rgb(0 0 0 / 0.16);
+  --tint-rest: rgb(255 255 255 / 0.07);
+  --tint-selected: rgb(255 255 255 / 0.1);
+  --tint-hover: rgb(255 255 255 / 0.14);
+  --tint-press: rgb(255 255 255 / 0.2);
+  --tint-track: rgb(255 255 255 / 0.18);
+  --curve: #d4ff3f;
+  --accent: #0a84ff;
+  --accent-ink: #fff;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 70%, transparent);
+  --accent-text: color-mix(in srgb, var(--accent) 55%, white);
+  --good: #32d74b;
+  --danger: #ff453a;
+  --ink-0: var(--glass-veil);
+  --ink-1: transparent;
+  --ink-2: var(--tint-rest);
+  --ink-3: var(--tint-rest);
+  --ink-4: var(--tint-hover);
+  --line-1: rgb(255 255 255 / 0.12);
+  --line-2: rgb(255 255 255 / 0.2);
+  --text-1: rgb(255 255 255 / 0.96);
+  --text-2: rgb(255 255 255 / 0.7);
+  --text-3: rgb(255 255 255 / 0.5);
+  --level-louder: rgb(255 110 140 / 0.3);
+  --level-quieter: rgb(76 195 255 / 0.26);
+  --spectrum: rgb(255 255 255 / 0.12);
+}
+
+/* The system font in three sizes: 13 px, 12 px, and 10 px on the graph. Every control is a capsule. */
+.pn-frame--mac {
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-number: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  --size-micro: 10px;
+  --size-small: 12px;
+  --size-body: 13px;
+  --size-name: 13px;
+  --size-title: 13px;
+  --control-height: 26px;
+  --control-height-small: 26px;
+  --radius-1: 8px;
+  --radius-2: 13px;
+  position: relative;
+  max-width: 100%;
+  overflow: visible;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-1);
+  font-family: var(--font-ui);
+}
+
+.pn-frame--mac [hidden] {
+  display: none !important;
+}
+
+.pn-frame--mac.is-wide {
+  width: 1000px;
+}
+
+.pn-frame--hero,
+.pn-frame--hero.is-wide {
+  width: 100%;
+}
+
+/* A frame that shows the wide panel takes the full row, with its notes under it. */
+.doc-split.is-widened {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A stand-in desktop, so the glass has something behind it. */
+.pn-desk {
+  padding: var(--space-6);
+  border-radius: var(--radius-3);
+  background:
+    radial-gradient(60% 80% at 12% 18%, rgb(180 140 255 / 0.75), transparent 70%),
+    radial-gradient(50% 70% at 88% 12%, rgb(76 195 255 / 0.7), transparent 70%),
+    radial-gradient(60% 80% at 70% 96%, rgb(255 162 76 / 0.7), transparent 70%),
+    radial-gradient(40% 60% at 22% 92%, rgb(61 220 151 / 0.5), transparent 70%),
+    #1b1e3a;
+}
+
+.pn-desk--fit {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.pn-desk + .doc-caption {
+  margin-bottom: var(--space-6);
+}
+
+/* One sheet of glass. The blur and the tint stand in for thor's .Regular glass, which shows the desktop. */
+.mat-glass {
+  border-radius: 22px;
+  background: var(--glass-tint);
+  box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--line-1), 0 28px 60px -24px rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(28px) saturate(1.8);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+}
+
+/* A menu, the name popover and the toast float over the sheet as a denser glass of their own. */
+.pn-frame--mac .pn-menu,
+.pn-popover,
+.pn-toast {
+  border: none;
+  background: var(--glass-sheet);
+  box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--line-1), 0 18px 40px -14px rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(28px) saturate(1.8);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+}
+
+/* With Reduce transparency the sheet paints flat. The controls stay tints on it, so it is still one sheet. */
+@media (prefers-reduced-transparency: reduce) {
+  .mat-glass {
+    background: var(--glass-flat);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .pn-frame--mac .pn-menu,
+  .pn-popover,
+  .pn-toast {
+    background: #2c2c31;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* A scroller shows only while its content moves, as the Mac's does. The page marks it with is-scrolling. */
+.pn-frame--mac ::-webkit-scrollbar {
+  width: 6px;
+}
+
+.pn-frame--mac ::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: transparent;
+}
+
+.pn-frame--mac .is-scrolling::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.4);
+}
+
+/* Buttons, as kit.button draws them: a faint tint that deepens under the pointer and under a press. */
+.pn-frame--mac .ui-button:active {
+  transform: none;
+}
+
+.pn-frame--mac .ui-button:not(.ui-button--primary, .ui-button--danger):active {
+  background: var(--tint-press);
+}
+
+/* A/B is a capsule like its neighbours. Held, it keeps the pressed tint until the release. */
+.pn-frame--mac .ui-button--hold {
+  height: 24px;
+  border: none;
+  background: var(--tint-rest);
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+}
+
+.pn-frame--mac .ui-button--hold.is-held {
+  transform: none;
+  background: var(--tint-press);
+  color: var(--text-1);
+}
+
+/* Level match, Wide, Solo and Auto, as kit.toggle_chip draws them: a 24 px pill, soft accent when on. */
+.pn-frame--mac .ui-chip--tag,
+.pn-frame--mac .ui-button[aria-pressed] {
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 12px;
+  background: var(--tint-rest);
+  color: var(--text-2);
+  font: 600 var(--size-small) / 1 var(--font-ui);
+}
+
+.pn-frame--mac .ui-chip--tag:hover,
+.pn-frame--mac .ui-button[aria-pressed]:hover {
+  background: var(--tint-hover);
+}
+
+.pn-frame--mac .ui-chip--tag.is-on,
+.pn-frame--mac .ui-button.is-on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* A switch, as kit.toggle draws it: 26 by 15, a white knob, the system accent when on. */
+.pn-frame--mac .ui-switch {
+  width: 26px;
+  height: 15px;
+  background: var(--tint-track);
+}
+
+.pn-frame--mac .ui-switch__knob {
+  top: 1px;
+  left: 1px;
+  width: 13px;
+  height: 13px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+.pn-frame--mac .ui-switch[aria-checked="true"] {
+  background: var(--accent);
+}
+
+.pn-frame--mac .ui-switch[aria-checked="true"] .ui-switch__knob {
+  transform: translateX(11px);
+  background: #fff;
+}
+
+/* The tabs, the Library pages and the zoom, as kit.segmented draws them: a track with a raised pill. */
+.pn-frame--mac .ui-segmented {
+  border: none;
+  background: var(--tint-rest);
+}
+
+.pn-frame--mac .ui-segmented__item {
+  font-size: var(--size-small);
+}
+
+.pn-frame--mac .ui-segmented__item:hover {
+  background: none;
+  color: var(--text-1);
+}
+
+.pn-frame--mac .ui-segmented__item.is-current {
+  background: var(--tint-hover);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+  color: var(--text-1);
+}
+
+.ui-segmented--tabs,
+.ui-segmented--pages {
+  display: flex;
+}
+
+.ui-segmented--tabs .ui-segmented__item,
+.ui-segmented--pages .ui-segmented__item {
+  flex: 1;
+  padding: 0;
+}
+
+.pn-frame--mac .ui-segmented--tabs .ui-segmented__item {
+  height: 28px;
+  font-size: var(--size-body);
+}
+
+/* A field, as kit.text_field and kit.select draw them: a faint tint with no border until it has the focus. */
+.pn-frame--mac .ui-field {
+  border-color: transparent;
+  background: var(--tint-rest);
+}
+
+.pn-frame--mac .ui-field:focus-within {
+  border-color: var(--accent-line);
+}
+
+.pn-frame--mac .ui-field__prefix {
+  color: var(--text-2);
+  font: 500 var(--size-small) / 1 var(--font-ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The browser draws this list as its own window, so it takes the solid colour of kit's popover. */
+.pn-frame--mac .ui-field--select option,
+.pn-frame--mac .ui-field--select optgroup {
+  background: #2c2c31;
+  color: #fff;
+}
+
+.pn-frame--mac .ui-field--stepper {
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+/* A slider, as kit.slider draws it: a 4 px track, the accent from 0 dB to the value, a round white knob. */
+.pn-frame--mac .ui-slider-row {
+  grid-template-columns: 64px minmax(0, 1fr) 62px;
+  min-height: 30px;
+}
+
+.pn-frame--mac .ui-slider-row--trail {
+  grid-template-columns: 64px minmax(0, 1fr) 62px auto;
+}
+
+.pn-frame--mac .ui-slider-row__label {
+  font-weight: 500;
+}
+
+.pn-frame--mac .ui-slider-row__value {
+  font-size: var(--size-small);
+}
+
+.pn-frame--mac .ui-slider-row__range::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--tint-track) var(--low), var(--accent) var(--low), var(--accent) var(--high), var(--tint-track) var(--high));
+}
+
+.pn-frame--mac .ui-slider-row__range::-webkit-slider-thumb {
+  border: none;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
+.pn-frame--mac .ui-badge {
+  border: none;
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  font: 600 var(--size-micro) / 1 var(--font-ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The menu bar strip above the panel. */
+.pn-menubar__item.is-dimmed img {
+  opacity: 0.35;
+}
+
+.pn-frame--mac .pn-menubar {
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.1);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+}
+
+.pn-frame--menu .pn-menu-pair {
+  padding-top: 6px;
+}
+
+.pn-frame--mac .pn-menu {
+  border-radius: 12px;
+}
+
+.pn-frame--mac .pn-menu .ui-list-row {
+  border-radius: 7px;
+}
+
+/* The panel, a .Panel that hangs under the menu bar icon. It is the whole app. */
+.pn-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+}
+
+.pn-frame--hero .pn-panel {
+  width: 360px;
+  max-width: 100%;
+  margin: 6px 0 0 auto;
+}
+
+.pn-frame--hero.is-wide .pn-panel {
+  width: 1000px;
+}
+
+.pn-panel-head,
+.pn-panel-tools,
+.pn-panel-foot,
+.pn-listen-set {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pn-panel-head,
+.pn-panel-tools,
+.pn-panel-tabs {
+  padding: 0 var(--space-4);
+}
+
+.pn-panel > .ui-plot {
+  margin: 0 var(--space-3);
+}
+
+.pn-panel-tools {
+  min-height: var(--control-height-small);
+}
+
+.pn-panel-tools .ui-segmented {
+  margin-left: auto;
+}
+
+.pn-panel-tabs {
+  margin-top: var(--space-2);
+}
+
+.pn-panel-foot {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--line-1);
+}
+
+.pn-listen-set .ui-field,
+.pn-panel-foot .ui-button--hold {
+  flex: 1;
+}
+
+/* A pane is a tab in the narrow panel and a column in the wide one. Its right padding makes room for the scroller. */
+.pn-panel .pn-panes {
+  height: 372px;
+}
+
+.pn-panel .pn-pane {
+  height: 100%;
+  padding-right: 6px;
+  overflow-y: scroll;
+}
+
+/* The Tune pane scrolls its band table only, so the chosen band box stays in view under it. */
+.pn-panel .pn-pane[data-pane="tune"] {
+  padding-right: var(--space-4);
+  overflow: hidden;
+}
+
+.pn-pane__title {
+  display: none;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+
+.is-wide .pn-panes {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 320px;
+  grid-template-rows: minmax(0, 1fr);
+  height: 420px;
+  border-top: 1px solid var(--line-1);
+}
+
+.is-wide .pn-pane + .pn-pane {
+  border-left: 1px solid var(--line-1);
+}
+
+.is-wide .pn-pane__title {
+  display: block;
+}
+
+/* A page too narrow for three columns stacks them. The Mac panel never does this. */
+@media (max-width: 1080px) {
+  .is-wide .pn-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    height: auto;
+  }
+
+  .is-wide .pn-panel .pn-pane {
+    height: auto;
+    padding-right: var(--space-4);
+    overflow: visible;
+  }
+
+  .is-wide .pn-pane + .pn-pane {
+    border-top: 1px solid var(--line-1);
+    border-left: none;
+  }
+
+  .is-wide .pn-tune-tree {
+    margin-right: 0;
+    overflow: visible;
+  }
+}
+
+.pn-sliders,
+.pn-library-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The chain: three rows on the glass, with a hairline between them. */
+.pn-frame--mac .ui-stack-row,
+.pn-frame--mac .ui-stack--chain > .ui-stack-row.is-empty {
+  border-radius: 0;
+  background: none;
+}
+
+.pn-frame--mac .ui-stack--chain > .ui-stack-row:last-child {
+  box-shadow: none;
+}
+
+.pn-status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pn-level {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.pn-level__bar {
+  width: 52px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--tint-track);
+}
+
+.pn-level__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-1);
+}
+
+.pn-level__value {
+  width: 62px;
+  font: 500 var(--size-small) / 1 var(--font-number);
+  text-align: right;
+}
+
+.pn-level__clip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tint-track);
+}
+
+.pn-level__clip.is-on {
+  background: var(--danger);
+}
+
+/* The name popover, anchored to its Save button. */
+.pn-anchor {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.pn-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 4;
+  display: flex;
+  gap: 6px;
+  width: 250px;
+  padding: var(--space-3);
+  border-radius: 12px;
+}
+
+.pn-popover .ui-field {
+  flex: 1;
+}
+
+/* The Tune tab: the band table, then the chosen band box, which shows only while a band is chosen. */
+.pn-tune-tree {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-right: -6px;
+  overflow-y: scroll;
+}
+
+.pn-tune-inspector {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-1);
+}
+
+.pn-inspector__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pn-inspector__row .ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.pn-inspector__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.pn-none {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--text-3);
+}
+
+/* The band table: a layer row, then its bands as the rows under it, all on the glass. */
+.pn-tree__columns,
+.pn-tree__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px 46px 38px;
+  align-items: center;
+}
+
+.pn-tree__columns {
+  padding: 0 42px var(--space-3) var(--space-3);
+  color: var(--text-3);
+  font-size: var(--size-small);
+  font-weight: 500;
+}
+
+.pn-tree__cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.pn-tree__cell:not(:first-child) {
+  justify-content: flex-end;
+  font-family: var(--font-number);
+  font-size: var(--size-small);
+}
+
+.pn-tree__type,
+.pn-tree__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pn-tree__layer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 38px;
+  padding: 6px var(--space-3);
+  border-top: 1px solid var(--line-1);
+}
+
+.pn-tree__band + .pn-tree__layer {
+  margin-top: var(--space-2);
+}
+
+.pn-tree__layer::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: var(--radius-bar);
+  background: var(--tone);
+}
+
+.pn-tree__layer.is-off::before,
+.pn-tree__layer.is-empty::before {
+  opacity: 0.35;
+}
+
+.pn-tree__role {
+  flex: none;
+  font-weight: 600;
+}
+
+.pn-tree__name {
+  flex: 1;
+  color: var(--text-2);
+}
+
+.pn-tree__layer.is-empty .pn-tree__name {
+  color: var(--text-3);
+}
+
+.pn-tree__trail {
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.pn-tree__band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-1);
+}
+
+.pn-tree__band:hover {
+  background: var(--tint-rest);
+}
+
+.pn-tree__band.is-chosen {
+  background: var(--tint-selected);
+}
+
+.pn-tree__main {
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pn-tree__main:focus-visible,
+.pn-lib__main:focus-visible,
+.pn-fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pn-tree__band.is-muted .pn-tree__main {
+  color: var(--text-3);
+}
+
+.pn-fold {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.pn-fold .ui-icon {
+  transform: rotate(-90deg);
+}
+
+.pn-fold.is-open .ui-icon {
+  transform: none;
+}
+
+/* A deep shade of a type colour, dark enough for a white numeral on it. */
+.pn-mark,
+.plot-disc,
+.plot-q-handle {
+  --tone-deep: color-mix(in srgb, var(--tone) 55%, #101014);
+}
+
+.pn-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--tone);
+  border-radius: 50%;
+  background: var(--tone-deep);
+  color: #fff;
+  font: 700 var(--size-micro) / 1 var(--font-number);
+}
+
+.pn-mark.is-off {
+  background: none;
+  color: var(--tone);
+}
+
+/* The Library tab: one row for a Set, a preset, a starter sound or a measurement. */
+.pn-lib__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-1);
+}
+
+.pn-lib__row.has-bar {
+  padding-left: 30px;
+  color: var(--text-2);
+}
+
+.pn-lib__row.has-bar::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 28px;
+  width: 3px;
+  border-radius: var(--radius-bar);
+  background: var(--tone);
+}
+
+.pn-lib__main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 30px;
+  padding: var(--space-2) 6px;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.pn-lib__main {
+  cursor: pointer;
+}
+
+button.pn-lib__main:hover {
+  background: var(--tint-rest);
+}
+
+.pn-lib__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pn-lib__row.is-playing .pn-lib__name {
+  font-weight: 600;
+}
+
+.pn-lib__row .pn-menu__tick {
+  flex: none;
+}
+
+.pn-lib__row .ui-badge {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+}
+
+/* A measurement line is detail under its headphone's name, so the source, the kind and the rig fit beside the badge. */
+.pn-lib__group ~ .pn-lib__row .pn-lib__name {
+  font-size: var(--size-small);
+}
+
+.pn-lib__group {
+  margin: var(--space-3) 0 var(--space-1);
+  padding: 0 6px;
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+
+.pn-lib__group:first-child {
+  margin-top: 0;
+}
+
+/* What opens over the panel: a menu and the toast. */
+.pn-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.pn-overlay > * {
+  pointer-events: auto;
+}
+
+.pn-context {
+  position: absolute;
+}
+
+.pn-toast {
+  position: absolute;
+  bottom: 60px;
+  left: 50%;
+  padding: 6px var(--space-4);
+  transform: translateX(-50%);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The graph draws on the glass. A faint veil keeps the hue of its fills over a bright wallpaper. */
+.pn-frame--mac .ui-plot {
+  border-radius: 12px;
+  background: var(--glass-veil);
+}
+
+.pn-frame--mac .plot-region.is-alternate {
+  fill: rgb(255 255 255 / 0.03);
+}
+
+.pn-frame--mac .plot-label {
+  fill: var(--text-2);
+  font-size: var(--size-micro);
+}
+
+.pn-frame--mac .plot-region-label {
+  fill: var(--text-3);
+  font: var(--size-micro) var(--font-ui);
+}
+
+.pn-frame--mac .plot-grid {
+  stroke: rgb(255 255 255 / 0.08);
+}
+
+.pn-frame--mac .plot-grid.is-major {
+  stroke: rgb(255 255 255 / 0.16);
+}
+
+.pn-frame--mac .plot-grid.is-zero {
+  stroke: rgb(255 255 255 / 0.34);
+}
+
+/* The curve is the one place that keeps goui's acid colour. A dark halo holds its edge over any wallpaper. */
+.pn-frame--mac .plot-curve {
+  stroke: var(--curve);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.7));
+}
+
+.pn-frame--mac .plot-curve.is-off {
+  stroke: var(--text-2);
+}
+
+.pn-frame--mac .plot-band-area {
+  fill-opacity: 0.22;
+}
+
+.pn-frame--mac .plot-q-handle {
+  fill: var(--tone-deep);
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+/* A band point: a 16 px disc in a deep shade of its type colour, a thin ring in its layer colour, a white numeral. */
+.plot-disc {
+  cursor: grab;
+}
+
+.plot-disc.is-faded {
+  opacity: 0.35;
+}
+
+.pn-frame--mac .plot-point {
+  fill: var(--tone-deep);
+  stroke: none;
+}
+
+.pn-frame--mac .plot-point.is-off {
+  fill: rgb(16 16 20 / 0.6);
+}
+
+.pn-frame--mac .plot-ring {
+  stroke-width: 1.25;
+  pointer-events: none;
+}
+
+.pn-frame--mac .plot-chosen {
+  stroke: #fff;
+  stroke-opacity: 0.9;
+  filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.55));
+}
+
+.pn-frame--mac .plot-number {
+  fill: #fff;
+  font-size: var(--size-micro);
+  font-weight: 700;
+}
+
+.pn-frame--mac .plot-point.is-off ~ .plot-number {
+  fill: var(--tone);
+}
+
+.pn-frame--mac .plot-pill {
+  fill: rgb(16 16 20 / 0.82);
+  stroke: var(--line-2);
+}
+
+/* The doc's own parts. */
+.doc-decision {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-5) var(--space-7);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.doc-decision li {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-1);
+}
+
+.doc-decision b {
+  display: block;
+  color: var(--text-1);
+}
+
+.doc-decision--one {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+}
+
+.doc-owner {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.doc-table + .doc-sub,
+.doc-decision + .doc-sub,
+.doc-split + .doc-sub,
+.pn-desk + .doc-sub {
+  margin-top: var(--space-7);
+}
+
+.doc-table code,
+.doc-decision code,
+.doc-notes code {
+  font-family: var(--font-number);
+}
+
+/* A word list names each word in a column wide enough for "AutoEQ's pick". */
+.doc-notes .doc-recipe {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+
+/* The colours show on a sheet of the same glass, over the same stand-in desktop, as the panel shows them. */
+#token-palette {
+  padding: var(--space-5);
+}
+
+/* An rgb value with an alpha is too long to fit beside its name, so it goes under it. */
+#token-palette .doc-token {
+  grid-template-columns: 28px minmax(0, 1fr);
+  row-gap: 0;
+}
+
+#token-palette .doc-token__fill {
+  grid-row: span 2;
+}
+
+#token-palette .doc-token small {
+  grid-column: 2;
+}

@@ -1,0 +1,4 @@
+build/
+goui
+engine/c/build/
+engine/c/libgouirender.a

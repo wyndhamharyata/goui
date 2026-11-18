@@ -1,0 +1,217 @@
+package platform
+
+import "base:intrinsics"
+import "core:fmt"
+import "core:slice"
+import "core:strings"
+import NS "core:sys/darwin/Foundation"
+
+// NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown, so one action covers both clicks.
+_LEFT_AND_RIGHT_DOWN :: NS.UInteger(0x2 | 0x8)
+
+// NSEventTypeRightMouseDown.
+_RIGHT_MOUSE_DOWN :: NS.UInteger(3)
+
+_DIM_OPACITY :: 0.35
+
+@(objc_class = "NSStatusBar")
+_NS_Status_Bar :: struct {
+	using _: NS.Object,
+}
+
+@(objc_class = "NSStatusItem")
+_NS_Status_Item :: struct {
+	using _: NS.Object,
+}
+
+@(objc_class = "NSStatusBarButton")
+_NS_Status_Button :: struct {
+	using _: NS.Object,
+}
+
+@(objc_class = "NSImage")
+_NS_Image :: struct {
+	using _: NS.Object,
+}
+
+_status: struct {
+	app_name:   string,
+	item:       ^_NS_Status_Item,
+	button:     ^_NS_Status_Button,
+	menu:       ^NS.Menu,
+	// The items the app last asked for, so a pick's tag maps back to its id.
+	items:      [dynamic]Menu_Item,
+	views:      [dynamic]^NS.MenuItem,
+	is_clicked: bool,
+}
+
+// Makes the app's menu bar item. app_name labels its Quit item, and icon_path names a PNG.
+// The item is for an app that runs from the menu bar, so with no AppKit app yet this starts one
+// as an accessory app, which shows no Dock icon.
+make_status_item :: proc(app_name: string, icon_path: string) {
+	if _headless.is_on do return
+
+	if _state.app == nil do _start_app(true)
+	_status.app_name = strings.clone(app_name, _state.allocator)
+
+	bar := objc_send(^_NS_Status_Bar, _NS_Status_Bar, "systemStatusBar")
+	// -1 is NSVariableStatusItemLength, so the item fits its icon.
+	_status.item = objc_send(^_NS_Status_Item, bar, "statusItemWithLength:", NS.Float(-1))
+	_status.button = objc_send(^_NS_Status_Button, _status.item, "button")
+
+	ns_path := NS.String.alloc()->initWithOdinString(icon_path)
+	defer ns_path->release()
+	image := objc_send(
+		^_NS_Image,
+		objc_send(^_NS_Image, _NS_Image, "alloc"),
+		"initWithContentsOfFile:",
+		ns_path,
+	)
+	objc_send(nil, _status.button, "setImage:", image)
+
+	// The app's run loop drains its autorelease pool each pass, so it holds the item itself.
+	objc_send(nil, _status.item, "retain")
+
+	objc_send(nil, _status.button, "setTarget:", _state.target)
+	objc_send(nil, _status.button, "setAction:", intrinsics.objc_find_selector("statusClicked:"))
+	objc_send(nil, _status.button, "sendActionOn:", _LEFT_AND_RIGHT_DOWN)
+}
+
+// Puts these items in the item's menu, over a separator and Quit. Call it each frame with their
+// states. A pick arrives on the window with the keyboard, or the first open window, as
+// ui.is_menu_picked(item.id).
+set_status_menu :: proc(items: []Menu_Item) {
+	if _headless.is_on || _status.item == nil do return
+	if slice.equal(items, _status.items[:]) do return
+
+	for item in _status.items {
+		delete(item.id, _state.allocator)
+		delete(item.label, _state.allocator)
+	}
+	clear(&_status.views)
+	clear(&_status.items)
+
+	_status.items.allocator = _state.allocator
+	_status.views.allocator = _state.allocator
+	for item in items {
+		append(
+			&_status.items,
+			Menu_Item {
+				strings.clone(item.id, _state.allocator),
+				strings.clone(item.label, _state.allocator),
+				item.key,
+				item.modifiers,
+				item.is_checked,
+			},
+		)
+	}
+
+	menu := _make_status_menu()
+	_status.menu = menu
+	objc_send(nil, _status.item, "setMenu:", menu)
+}
+
+_make_status_menu :: proc() -> ^NS.Menu {
+	title := NS.String.alloc()->initWithOdinString("")
+	menu := NS.Menu.alloc()->initWithTitle(title)
+
+	for item, index in _status.items {
+		NS.Menu_addItem(menu, _to_status_menu_view(item, index))
+	}
+
+	NS.Menu_addItem(menu, NS.MenuItem_separatorItem())
+	quit := _add_item(
+		menu,
+		fmt.tprintf("Quit %s", _status.app_name),
+		intrinsics.objc_find_selector("menuQuit:"),
+		"q",
+	)
+	NS.MenuItem_setTarget(quit, _state.target)
+
+	return menu
+}
+
+_to_status_menu_view :: proc(item: Menu_Item, index: int) -> ^NS.MenuItem {
+	title := NS.String.alloc()->initWithOdinString(item.label)
+	view := NS.MenuItem.alloc()->initWithTitle(
+		title,
+		intrinsics.objc_find_selector("statusPick:"),
+		NS.String.alloc()->initWithOdinString(""),
+	)
+	NS.MenuItem_setTarget(view, _state.target)
+	objc_send(nil, view, "setTag:", NS.Integer(index))
+	if item.is_checked do objc_send(nil, view, "setState:", NS.Integer(1))
+
+	return view
+}
+
+// The item's icon, dimmed as the app draws its own off state.
+set_status_item_dimmed :: proc(is_dimmed: bool) {
+	if _headless.is_on || _status.button == nil do return
+
+	objc_send(nil, _status.button, "setAlphaValue:", NS.Float(_DIM_OPACITY if is_dimmed else 1))
+}
+
+// True on the frame after a left click on the item, then false until the next click.
+is_status_clicked :: proc() -> bool {
+	clicked := _status.is_clicked
+	_status.is_clicked = false
+
+	return clicked
+}
+
+// The item's rect in screen points, measured from the top left of the screen it is on.
+status_item_rect :: proc() -> (rect: [4]f32, ok: bool) {
+	if _headless.is_on || _status.button == nil do return {}, false
+
+	window := objc_send(^NS.Window, _status.button, "window")
+	if window == nil do return {}, false
+
+	screen := objc_send(^NS.Screen, window, "screen")
+	if screen == nil do return {}, false
+
+	// AppKit measures the screen up from its bottom left, so the rect flips to measure down.
+	frame := screen->frame()
+	button := objc_send(
+		NS.Rect,
+		window,
+		"convertRectToScreen:",
+		objc_send(NS.Rect, _status.button, "bounds"),
+	)
+
+	x := f32(button.origin.x)
+	y := f32(frame.origin.y + frame.size.height - (button.origin.y + button.size.height))
+
+	return {x, y, f32(button.size.width), f32(button.size.height)}, true
+}
+
+// Moves the window so its top left is at this point, in points from the top left of the screen
+// the item is on. With no item it does nothing.
+set_window_origin :: proc(window: ^Native_Window, top_left: [2]f32) {
+	if _headless.is_on || window.is_closed || _status.button == nil do return
+
+	screen := objc_send(^NS.Screen, objc_send(^NS.Window, _status.button, "window"), "screen")
+	if screen == nil do screen = NS.Screen.mainScreen()
+
+	frame := screen->frame()
+	origin := NS.Point {
+		NS.Float(top_left.x),
+		frame.origin.y + frame.size.height - NS.Float(top_left.y),
+	}
+	objc_send(nil, window.ns_window, "setFrameTopLeftPoint:", origin)
+}
+
+_pop_up_status_menu :: proc() {
+	if _status.menu == nil do return
+
+	// The menu drops below the item, left aligned with it, and AppKit keeps it on the screen.
+	bounds := objc_send(NS.Rect, _status.button, "bounds")
+	objc_send(
+		nil,
+		_status.menu,
+		"popUpMenuPositioning:atLocation:inView:",
+		rawptr(nil),
+		bounds.origin,
+		_status.button,
+	)
+}

@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>goui for Mac, the panel</title>
+    <link rel="stylesheet" href="ux-proposals.css" />
+    <link rel="stylesheet" href="mac-proposals.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></symbol>
+      <symbol id="icon-minus" viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z" /></symbol>
+      <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z" /></symbol>
+      <symbol id="icon-next" viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" /></symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" /></symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></symbol>
+      <symbol id="icon-more" viewBox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></symbol>
+    </svg>
+
+    <main>
+      <header class="doc-intro">
+        <div>
+          <h1>One window.<br /><em>The whole app.</em></h1>
+          <p>
+            goui is an equalizer, or EQ. An EQ makes some pitches of a sound louder and other pitches quieter. People use one to correct a pair of headphones or
+            to get a sound they like. In goui you tune the EQ by dragging points on a curve.
+          </p>
+          <p>
+            goui for Mac does this for every sound the Mac plays. The app is one icon in the menu bar. A click on the icon opens one panel. That panel is the
+            whole app, and this page is its design.
+          </p>
+          <p>
+            Every frame on this page is a working copy of the panel. All the frames share one sound, so a change in one frame shows in the others. Three things
+            are stand-ins. No audio plays. The moving spectrum and the level number are made up. The glass look is a browser approximation. The curve is real
+            filter math, the same the app plays.
+          </p>
+        </div>
+        <ol class="doc-index-list">
+          <li><a href="#panel"><b>01</b>The panel</a></li>
+          <li><a href="#listen"><b>02</b>The Listen tab</a></li>
+          <li><a href="#tune"><b>03</b>The Tune tab</a></li>
+          <li><a href="#library"><b>04</b>The Library tab</a></li>
+          <li><a href="#wide"><b>05</b>The wide panel</a></li>
+          <li><a href="#menu"><b>06</b>The menu</a></li>
+          <li><a href="#materials"><b>07</b>Materials and colours</a></li>
+          <li><a href="#thor"><b>08</b>Building it with thor</a></li>
+          <li><a href="#why"><b>09</b>Why the design is this way</a></li>
+        </ol>
+      </header>
+
+      <section class="doc-section" id="panel">
+        <header class="doc-head">
+          <span class="doc-head__index">01</span>
+          <div>
+            <h2>The panel</h2>
+            <p>
+              A click on the goui icon in the menu bar opens the panel under it. The panel floats above other windows. It stays open until you press the icon
+              again. It is 360 px wide. Three tabs hold everything: Listen, Tune and Library.
+            </p>
+          </div>
+        </header>
+
+        <div class="pn-desk"><div class="pn-frame" id="panel-hero"></div></div>
+        <p class="doc-caption">The coloured backdrop stands in for the desktop. The strip above the panel stands in for the menu bar.</p>
+
+        <div class="doc-sub">
+          <h3>What is always on screen</h3>
+          <p>These parts stay the same on every tab, from the top of the panel down.</p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>Power.</b> The switch at the top left turns goui on and off. With goui off, the Mac sounds as it does without goui. The icon in the menu bar dims.</li>
+          <li><b>Status line.</b> One line says what goui hears, or what went wrong.</li>
+          <li>
+            <b>Level.</b> The bar and the number show how loud the output is. The number is in dB, the unit of loudness. The light beside it turns red when the
+            sound is loud enough to distort.
+          </li>
+          <li>
+            <b>The graph.</b> Low pitches are on the left and high pitches are on the right. The numbers along it are in Hz, the unit of pitch. The line is the
+            curve. Where the curve is above the 0 dB line, that pitch plays louder. Where it is below, that pitch plays quieter. The moving area behind the curve
+            is the spectrum, which shows how loud the music is at each pitch.
+          </li>
+          <li><b>Bands.</b> Each numbered point on the curve is a band. A band is one adjustment at one pitch. Drag a point to tune its band.</li>
+          <li><b>Zoom.</b> All shows every pitch a person can hear. Lows, Mids and Highs each show a third of that range, so close points are easier to grab.</li>
+          <li><b>Tabs.</b> Listen, Tune and Library change what shows under the graph. The graph stays.</li>
+          <li><b>A/B.</b> Hold this button to hear the sound with the EQ off. Let go to hear the EQ again. It is how you compare the two.</li>
+          <li>
+            <b>Level match.</b> A louder sound often seems better. With Level match on, both sides of A/B play at one volume, so you compare the tone and not the
+            volume.
+          </li>
+          <li><b>Wide.</b> It widens the panel to 1000 px. The three tabs then show side by side as three columns.</li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>Try it</h3>
+          <p>The panel above works.</p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>Drag a point on the graph.</b> The curve follows. Every other frame on this page follows too.</li>
+          <li><b>Hold A/B.</b> The status line reads "A/B held, EQ off". The curve turns grey and dotted. Let go anywhere to end it.</li>
+          <li><b>Press Tune, then Library.</b> The part under the graph changes. The graph and the footer stay.</li>
+          <li><b>Turn the power off.</b> The status line reads "goui is off". The icon in the strip dims.</li>
+          <li><b>Press Wide.</b> The panel grows to the left of the icon and shows three columns. Press Wide again to go back.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="listen">
+        <header class="doc-head">
+          <span class="doc-head__index">02</span>
+          <div>
+            <h2>The Listen tab</h2>
+            <p>
+              Listen is for the jobs that take seconds. You switch to another saved sound. You turn one part of the sound on or off. You give the music a little
+              more bass.
+            </p>
+          </div>
+        </header>
+
+        <div class="doc-split doc-split--tile">
+          <div>
+            <div class="pn-desk pn-desk--fit"><div class="pn-frame" id="panel-listen"></div></div>
+          </div>
+          <div class="doc-notes">
+            <h4>Words you meet here</h4>
+            <dl class="doc-recipe">
+              <dt>Layer</dt>
+              <dd>goui builds the sound from three layers. A layer is a list of bands with its own switch. The three layers play together.</dd>
+              <dt>Headphone</dt>
+              <dd>The layer that corrects the headphones you wear.</dd>
+              <dt>My ear</dt>
+              <dd>The layer that corrects for your own hearing.</dd>
+              <dt>Taste</dt>
+              <dd>The layer for what you like, with nothing to correct.</dd>
+              <dt>Preset</dt>
+              <dd>A saved band list for one layer. "Ear test, 12 Oct" is a preset of the My ear layer.</dd>
+              <dt>Set</dt>
+              <dd>A named group of one preset for each layer, with the three slider values. One press applies all of it. "AKG commute" is a Set.</dd>
+              <dt>AutoEQ</dt>
+              <dd>A public project that measures headphones and publishes a correction for each one. goui reads its files.</dd>
+              <dt>Target</dt>
+              <dd>The curve AutoEQ tunes a headphone toward. A Harman target is one such curve.</dd>
+              <dt>Preamp</dt>
+              <dd>The volume in front of the EQ. A boost can push the sound past full level and distort it. The preamp turns everything down to make room. Auto works out how far.</dd>
+            </dl>
+            <h4>The parts, from the top</h4>
+            <ul>
+              <li><b>Set row.</b> A pop-up lists the Sets. It reads "No Set plays now" when the sound matches none of them. Save as Set asks for a name in a small popover on the button.</li>
+              <li><b>The chain.</b> Three rows in fixed order, one for each layer, each with its colour and its switch. The name is a pop-up of that layer's presets. A layer you have not made keeps its row with a button to make it.</li>
+              <li><b>The headphone pop-up.</b> It ends with the Targets of the playing headphone and with Find headphone, which opens the search in the Library tab.</li>
+              <li><b>Sliders.</b> Bass, Vocals and Treble each move one broad part of the sound. Each bar fills from 0 dB, so a boost and a reduction look different at a glance. Dragging the Preamp turns Auto off.</li>
+            </ul>
+            <h4>Try it</h4>
+            <ul>
+              <li><b>Drag Bass.</b> The left of the curve rises or falls in every frame.</li>
+              <li><b>Pick a Set.</b> A short message reads "Applied" with its name. The chain and the sliders change in one press.</li>
+              <li><b>Press Add Taste.</b> The starting sound has no Taste layer, so its row offers to make one.</li>
+              <li><b>Open the Headphone pop-up.</b> Pick a Target, or pick Find headphone.</li>
+              <li><b>Drag the Preamp.</b> Auto turns off. Press Auto to turn it on again.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="doc-section" id="tune">
+        <header class="doc-head">
+          <span class="doc-head__index">03</span>
+          <div>
+            <h2>The Tune tab</h2>
+            <p>
+              Tune is for the work on single bands. You drag on the graph, which is the same graph on every tab. The Tune tab holds the exact numbers of each
+              band under it.
+            </p>
+          </div>
+        </header>
+
+        <div class="doc-split doc-split--tile">
+          <div>
+            <div class="pn-desk pn-desk--fit"><div class="pn-frame" id="panel-tune"></div></div>
+          </div>
+          <div class="doc-notes">
+            <h4>Words you meet here</h4>
+            <dl class="doc-recipe">
+              <dt>Band type</dt>
+              <dd>What a band does. A Peak raises or lowers the sound around one pitch. A Low shelf raises or lowers everything below its pitch, and a High shelf everything above. A Low cut removes what is below its pitch, and a High cut what is above.</dd>
+              <dt>Q</dt>
+              <dd>How narrow a band is. A high Q touches a small range of pitches. A low Q touches a broad one.</dd>
+              <dt>Chosen band</dt>
+              <dd>The band you pressed last. Its point glows on the graph and its row is marked in the table.</dd>
+              <dt>Solo</dt>
+              <dd>Plays one band alone, so you hear what that band does.</dd>
+            </dl>
+            <h4>The parts, from the top</h4>
+            <ul>
+              <li><b>Band table.</b> Each layer has one row, with its bands as the rows under it. This is the one list of bands in the app.</li>
+              <li><b>Layer row.</b> It names the layer and the preset it plays. Save shows after you edit a band. The plus button makes a new band in that layer.</li>
+              <li><b>Layer menu.</b> The button with three dots holds Save as new, Paste AutoEQ text, Copy AutoEQ text and Import file. Paste reads the clipboard at once. The My ear menu also holds Measure my ear.</li>
+              <li><b>Band row.</b> Its number, type, Hz, dB and Q, then its On switch. A press chooses the band. A second press drops the choice.</li>
+              <li><b>The chosen band box.</b> It shows under the table only while a band is chosen. It holds the type, Solo, Delete, and one number field for each value the type uses. A Low cut has no dB field. The two buttons on a field step the value. With no band chosen, the table takes the whole tab.</li>
+            </ul>
+            <h4>Try it</h4>
+            <ul>
+              <li><b>Press a band row.</b> The chosen band box shows under the table. Its point glows on the graph. Press the row again and the box hides.</li>
+              <li><b>Press a stepper button.</b> The Hz buttons move the band by a semitone, a twelfth of an octave. The dB buttons move it by 0.5 dB.</li>
+              <li><b>Press Solo.</b> A "Solo" button with the band number shows under the graph. Press it to end Solo.</li>
+              <li><b>Edit a band of My ear.</b> Save shows on the layer row. A press updates the preset.</li>
+              <li><b>Open a layer menu.</b> Copy AutoEQ text, then Paste AutoEQ text into another layer. The browser may ask before it reads the clipboard.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="doc-sub">
+          <h3>The graph</h3>
+          <p>The graph works the same on every tab and at both widths. It takes the pointer only. It takes no keys, and section 09 gives the reason.</p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>Press.</b> A press on a point chooses its band. Nothing moves yet.</li>
+          <li><b>5 px before a move.</b> The point moves after the pointer has gone 5 px. It moves from where you grabbed it, so it never jumps to the pointer.</li>
+          <li><b>Shift.</b> Hold Shift, then press and drag. The point moves at quarter speed. goui reads Shift at the press.</li>
+          <li><b>Option.</b> Hold Option, then press and drag. The band plays Solo while the drag lasts. Sweeping a narrow boost this way is how people find a harsh pitch.</li>
+          <li><b>Scroll.</b> A scroll on a point changes its Q.</li>
+          <li><b>Q handles.</b> A chosen Peak shows two square handles, half its width out on each side. Drag one to change Q.</li>
+          <li><b>Double click.</b> A double click on empty space makes a band there. It joins the layer of the chosen band, or the Headphone layer.</li>
+          <li><b>Right click.</b> A menu opens at the point with Solo, On, Type and Delete. In this page the Type list opens in place of the menu, not beside it.</li>
+          <li><b>The readout.</b> While a point moves, a readout follows it with Hz, dB and Q. The other points fade. The chosen band fills its own area in its type colour.</li>
+          <li><b>Points.</b> Each is a 16 px disc with its band number in white. The fill is a deep shade of the colour of its type. The thin ring is the colour of its layer.</li>
+          <li><b>Solo and A/B.</b> The curve always draws what you hear. With Solo on it draws the one band. With A/B held it turns grey and dotted.</li>
+          <li><b>No motion.</b> Nothing on the curve eases or animates. A curve in the middle of an animation would show a sound that never played.</li>
+          <li><b>VoiceOver.</b> Each point is a gain slider named in the form "Band 3, Peak, 1.2 kHz".</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="library">
+        <header class="doc-head">
+          <span class="doc-head__index">04</span>
+          <div>
+            <h2>The Library tab</h2>
+            <p>The Library holds everything you saved. It also holds the search for a headphone you have not used yet.</p>
+          </div>
+        </header>
+
+        <div class="doc-split doc-split--tile">
+          <div>
+            <div class="pn-desk pn-desk--fit"><div class="pn-frame" id="panel-library"></div></div>
+          </div>
+          <div class="doc-notes">
+            <h4>Words you meet here</h4>
+            <dl class="doc-recipe">
+              <dt>Measurement</dt>
+              <dd>One AutoEQ result for a headphone. It names who measured it, the kind of headphone, and the measuring rig. One headphone can have several.</dd>
+              <dt>AutoEQ's pick</dt>
+              <dd>The measurement AutoEQ recommends when a headphone has more than one.</dd>
+              <dt>Starter sound</dt>
+              <dd>One of four simple sounds that come with goui, for a headphone AutoEQ does not list.</dd>
+            </dl>
+            <h4>The parts, from the top</h4>
+            <ul>
+              <li><b>Four pages.</b> Sets, then one page for the presets of each layer.</li>
+              <li><b>A row.</b> A press applies it. A tick marks what plays now. The button with three dots opens a menu with Delete. A right click opens the same menu.</li>
+              <li><b>A Set.</b> Its arrow opens it to show the three presets it names. A preset you deleted reads "Missing".</li>
+              <li><b>Find headphone.</b> The field on the Headphone page searches the AutoEQ list. The results show under each headphone's name, one measurement to a line.</li>
+              <li><b>Starter sounds.</b> They follow the saved headphone presets, after a rule.</li>
+            </ul>
+            <h4>Try it</h4>
+            <ul>
+              <li><b>Press a Set.</b> The whole sound changes. The tick moves to it.</li>
+              <li><b>Open the Headphone page and type "hd".</b> Two headphones match. Press Enter to apply the first measurement, or press a line.</li>
+              <li><b>Delete a preset that a Set uses.</b> Open that Set on the Sets page. Its row reads "Missing".</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="doc-section" id="wide">
+        <header class="doc-head">
+          <span class="doc-head__index">05</span>
+          <div>
+            <h2>The wide panel</h2>
+            <p>
+              The Wide button turns the same panel into its wide form, 1000 px across. The tab bar goes away and the three tabs show as three columns. The graph
+              spans all three. It is still one window.
+            </p>
+          </div>
+        </header>
+
+        <div class="pn-desk"><div class="pn-frame" id="panel-wide"></div></div>
+        <p class="doc-caption">In a browser window too narrow for 1000 px, this page stacks the three columns. The Mac panel never does.</p>
+
+        <table class="doc-table">
+          <thead>
+            <tr><th>Form</th><th>Width</th><th>Graph</th><th>Under the graph</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Narrow</td><td>360 px</td><td>170 px high, about 30 px for an octave</td><td>One tab at a time</td></tr>
+            <tr><td>Wide</td><td>1000 px</td><td>270 px high, about 94 px for an octave</td><td>Listen, Tune and Library as three columns</td></tr>
+          </tbody>
+        </table>
+        <p class="doc-caption">An octave is a doubling of pitch. The more pixels it gets, the easier a small move is to make.</p>
+
+        <div class="doc-sub">
+          <h3>How it widens</h3>
+          <p>The panel has two widths and nothing between them.</p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>Two ways in.</b> The Wide button in the footer, and Wide panel in the menu of the icon. Both switch the one panel.</li>
+          <li><b>No edge to drag.</b> A free width would need a layout for every size between the two. Two fixed widths need two layouts.</li>
+          <li><b>It grows to the left.</b> The right edge stays under the icon. The panel remembers its width the next time it opens.</li>
+          <li><b>1000 px.</b> The browser version of goui switches to columns at 900 px. The Mac panel picks one width above that, enough for three columns and a 94 px octave.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="menu">
+        <header class="doc-head">
+          <span class="doc-head__index">06</span>
+          <div>
+            <h2>The menu</h2>
+            <p>A right click on the icon opens a standard Mac menu. It holds what you may want without opening the panel, and the few commands of the app itself.</p>
+          </div>
+        </header>
+
+        <div class="doc-split doc-split--menu">
+          <div>
+            <div class="pn-desk"><div class="pn-frame" id="menu-open"></div></div>
+          </div>
+          <div class="doc-notes">
+            <h4>What it holds</h4>
+            <ul>
+              <li><b>Turn goui off.</b> The same power as the switch in the panel.</li>
+              <li><b>Sets.</b> A submenu with a tick on the Set that plays. You switch a Set here with the panel closed. <code>goui set</code> does the same from a terminal.</li>
+              <li><b>Wide panel.</b> The same as the Wide button. In this page it acts on the first panel, in section 01.</li>
+              <li><b>Find headphone.</b> It opens the panel on the search field of the Library tab. In this page it also acts on the first panel.</li>
+              <li><b>Copy whole sound.</b> It puts every playing band and the preamp on the clipboard as AutoEQ text.</li>
+              <li><b>Restart engine.</b> It starts the audio engine again after an error.</li>
+              <li><b>Help, About goui, Update and Quit goui.</b> These four do nothing in this page.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="doc-section" id="materials">
+        <header class="doc-head">
+          <span class="doc-head__index">07</span>
+          <div>
+            <h2>Materials and colours</h2>
+            <p>
+              The panel is one sheet of Liquid Glass, the material of macOS 26. The desktop shows through all of it. Nothing opaque is laid on it. The app holds
+              its dark look, whatever the Mac is set to.
+            </p>
+          </div>
+        </header>
+
+        <table class="doc-table">
+          <thead>
+            <tr><th>Where</th><th>What it is made of</th><th>Reason</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>The panel</td><td>One sheet of glass with a dark tint at 46 percent, a bright top edge and 22 px corners</td><td>The desktop shows through every part of it</td></tr>
+            <tr><td>The graph</td><td>Drawn on the sheet, over a veil of black at 16 percent</td><td>The veil keeps the hue of the faint fills. It is a tint, never a fill</td></tr>
+            <tr><td>The curve</td><td>Acid, the yellow-green of goui's icon. 2 px wide, with a thin dark halo</td><td>The halo holds its edge over a bright wallpaper</td></tr>
+            <tr><td>Graph lines and text</td><td>White at 8, 16 and 34 percent for lines. White at 50 and 70 percent for text</td><td>White reads on any dark tint</td></tr>
+            <tr><td>Band points</td><td>A 16 px disc in a deep shade of its type colour, a thin ring in its layer colour, a white numeral</td><td>A deep fill is dark enough for white. A small disc crowds its neighbours less</td></tr>
+            <tr><td>The chain, the band table, the Library rows</td><td>Text on the sheet, with a hairline of white at 12 percent between groups</td><td>No card. The row under the pointer gets a tint of 7 percent. The chosen row gets 10</td></tr>
+            <tr><td>Buttons, fields, the segmented track</td><td>White at 7 percent. 14 under the pointer. 20 while pressed</td><td>A control is a tint on the sheet. It is never a second sheet</td></tr>
+            <tr><td>The A/B button</td><td>A capsule like its neighbours. Held, it keeps the pressed tint</td><td>No bevel, no shadow and no travel</td></tr>
+            <tr><td>Switches and sliders</td><td>A track of white at 18 percent, a round white knob, the system accent when on</td><td>They are the Mac's own controls</td></tr>
+            <tr><td>A menu, the name popover, the short message</td><td>A denser sheet that floats over the panel, with its own edge and shadow</td><td>They are the one second layer</td></tr>
+            <tr><td>A scroller</td><td>A thin bar over the content, shown only while the content moves</td><td>The Mac's overlay scroller</td></tr>
+          </tbody>
+        </table>
+
+        <div class="doc-sub">
+          <h3>Two layers</h3>
+          <p>The panel has two layers of glass and no more.</p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>The sheet.</b> The whole panel is one piece of glass. The graph, the rows and every control are drawn on it.</li>
+          <li><b>What floats.</b> A menu, the name popover and the short message open over the sheet. Each is a denser glass with its own edge.</li>
+          <li><b>Depth.</b> It comes from the bright top edge of each sheet and the soft shadow under one that floats. There is no dark fill, no sunken shadow and no raised bevel.</li>
+          <li><b>Never glass on glass.</b> A button on the sheet is a tint. It has no blur and no rim of its own.</li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>Contrast over a wallpaper</h3>
+          <p>A wallpaper can be any colour. Five rules keep the panel readable over a bright one.</p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>The tint.</b> The sheet has a dark tint. White text holds over a bright desktop.</li>
+          <li><b>The veil.</b> The graph has a faint black veil under it. Its fills are at 12 to 30 percent, and a wallpaper would shift their hue with no veil.</li>
+          <li><b>The halo.</b> The curve has a thin dark halo. In thor it is a wider dark stroke drawn under the curve.</li>
+          <li><b>White on a deep fill.</b> A band point and the readout over a dragged point have a dark fill of their own. Their text never depends on the wallpaper.</li>
+          <li><b>No glass over the graph.</b> thor's glass shows the desktop. A glass box over the graph would hide the curve. In thor a menu over a point paints the popover colour.</li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>Reduce transparency and Increase contrast</h3>
+          <p>Both are settings in the Mac's Accessibility pane. thor reads both.</p>
+        </div>
+        <ul class="doc-decision">
+          <li>
+            <b>Reduce transparency.</b> thor shows no glass. The sheet paints <code>base_100</code>, a flat near-black. Every control is still a tint on it, with
+            the same hairlines. The panel still reads as one sheet, never as a stack of cards. A menu paints its popover colour solid.
+          </li>
+          <li><b>Increase contrast.</b> thor raises its line colour to 3 to 1 against the sheet. It raises text to 4.5 to 1.</li>
+          <li><b>This page.</b> It follows the browser's Reduce transparency setting the same way. With the setting on, each frame paints flat.</li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>Colours</h3>
+          <p>
+            Controls take the accent the person picked in System Settings. This page shows the Mac's default blue in its place. The acid of goui's icon marks
+            one thing, the played curve. A band type has a colour. A layer has a colour. Those six show only on the graph, on a band's mark and on a layer's bar.
+            No control wears one, so an accent that matches one cannot be read as data. The type and layer colours are read from the stylesheet of the browser
+            version, so the two cannot drift apart. Each colour below is drawn on the glass, as the panel shows it.
+          </p>
+        </div>
+        <div class="pn-desk"><div class="doc-token-grid mat-glass" id="token-palette"></div></div>
+      </section>
+
+      <section class="doc-section" id="thor">
+        <header class="doc-head">
+          <span class="doc-head__index">08</span>
+          <div>
+            <h2>Building it with thor</h2>
+            <p>
+              This section is for the person who builds the panel. thor is the UI toolkit the Mac app is written with, in the Odin language. Its ready-made
+              controls are in a package named <code>kit</code>. Each part of the design maps to one of them or to a thor platform call.
+            </p>
+          </div>
+        </header>
+
+        <table class="doc-table">
+          <thead>
+            <tr><th>Design part</th><th>thor</th><th>Note</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>The panel</td><td>A <code>.Panel</code> window</td><td>It floats, and it takes no keys until a text field in it is clicked</td></tr>
+            <tr><td>Tab bar, Library pages, zoom</td><td><code>kit.segmented</code></td><td>thor names it for tabs too. The tab bar is the Medium size, 32 px. The other two are Small, 26 px</td></tr>
+            <tr><td>Set pop-up, preset pop-up, type pop-up</td><td><code>kit.select</code></td><td>The Headphone pop-up ends with the Targets and Find headphone</td></tr>
+            <tr><td>Name for a preset or a Set</td><td><code>kit.popover</code></td><td>Anchored to its Save button, with one <code>kit.text_field</code></td></tr>
+            <tr><td>Hz, dB and Q fields</td><td><code>kit.text_field</code> between two <code>kit.button</code></td><td>thor has no stepper</td></tr>
+            <tr><td>Band table, Library rows</td><td><code>kit.list</code> with <code>kit.tree_row</code> and <code>kit.list_row</code></td><td>One row primitive for a layer, a band, a Set and a preset</td></tr>
+            <tr><td>Find headphone</td><td><code>kit.text_field</code></td><td>Above the rows of the Headphone page</td></tr>
+            <tr><td>Point menu, layer menu, row menu</td><td><code>kit.menu</code></td><td>The point menu holds a Type <code>kit.submenu</code></td></tr>
+            <tr><td>Applied, Saved, Copied</td><td><code>kit.show_toast</code></td><td>One short message over the panel</td></tr>
+            <tr><td>Power, layer switches, band switches</td><td><code>kit.toggle</code></td><td>A white knob. The track takes the accent when on</td></tr>
+            <tr><td>Level match, Wide, Solo, Auto</td><td><code>kit.toggle_chip</code></td><td>A 24 px pill. On, it is the accent in kit's Soft look</td></tr>
+            <tr><td>A/B</td><td><code>kit.button</code></td><td>Its height is set to 24 px through <code>style</code>, to match the chips. The press fill stays while it is held</td></tr>
+            <tr><td>Save, the plus buttons, the menu buttons</td><td><code>kit.button</code>, Small</td><td>Save is the Primary tone. The others are the Base tone</td></tr>
+            <tr><td>Bass, Vocals, Treble, Preamp</td><td><code>kit.slider</code></td><td>Filled from 0 dB in the accent</td></tr>
+            <tr><td>Shift and Option on a drag</td><td><code>Mouse_Press.modifiers</code></td><td><code>Mouse_Move</code> holds no modifiers, so both are read at the press</td></tr>
+            <tr><td>A band point for VoiceOver</td><td><code>a11y_rect</code></td><td>A gain slider for each point</td></tr>
+            <tr><td>Status, level, spectrum</td><td><code>ui.request_frame</code></td><td>The level and the spectrum read the last 8192 audio frames 20 times a second</td></tr>
+            <tr><td>Curve</td><td>The engine's C biquads</td><td>The same filter math the engine plays</td></tr>
+            <tr><td>The sheet</td><td><code>style.glass = .Regular</code> on the panel's root box</td><td>One glass box for the whole panel. Its background is the tint. <code>.Clear</code> glass is used nowhere</td></tr>
+            <tr><td>Graph, chain, band table, chosen band box</td><td>Boxes with no background</td><td>A row takes kit's hover fill at 7 percent and its selected fill at 10 percent</td></tr>
+            <tr><td>Menu, name popover, short message</td><td><code>kit.colors.popover</code></td><td>thor paints it 96 percent opaque. This page draws a denser glass</td></tr>
+            <tr><td>Accent</td><td><code>kit.colors.primary</code>, not set</td><td>thor then reads the accent from System Settings and follows a change to it</td></tr>
+            <tr><td>The played curve</td><td>One colour constant, <code>#d4ff3f</code></td><td>The one place the acid is drawn, with a wider dark stroke under it</td></tr>
+            <tr><td>Capsule corners</td><td>kit's <code>radius_field</code> set to 16, <code>radius_box</code> to 12</td><td>kit scales the field radius by a control's height, so each one-line control is a capsule. A menu and a number field take 12</td></tr>
+            <tr><td>Dark everywhere</td><td><code>kit.appearance = .Dark</code></td><td>Held, whatever the system uses</td></tr>
+            <tr><td>Text</td><td>thor's <code>.System</code> font, SF Pro</td><td>13 px, 12 px, and 10 px on the graph</td></tr>
+            <tr><td>Paste and Copy</td><td><code>platform.read_clipboard</code>, <code>set_clipboard</code></td><td>Checked in thor's source</td></tr>
+            <tr><td>Every number</td><td><code>font_family = .Mono</code></td><td>SF Mono. thor has no option for fixed-width digits in SF Pro</td></tr>
+            <tr><td>Menu bar icon and its menu</td><td><code>NSStatusItem</code> through <code>objc_send</code></td><td>Addition 1</td></tr>
+            <tr><td>Playing with the panel closed</td><td>Run with no normal window</td><td>Addition 2</td></tr>
+            <tr><td>The panel under the icon</td><td><code>open_window</code> with a position</td><td>Addition 3</td></tr>
+            <tr><td>Import file</td><td><code>NSOpenPanel</code></td><td>Addition 4</td></tr>
+            <tr><td>A scroller that shows while the content moves</td><td>Drawn from the scroll state <code>ui</code> holds</td><td>Addition 5</td></tr>
+          </tbody>
+        </table>
+
+        <div class="doc-sub">
+          <h3>Six thor facts the design follows</h3>
+          <p>Each one limits what the panel can do.</p>
+        </div>
+        <ul class="doc-decision">
+          <li>
+            <b>Glass shows the desktop, never the app's own drawing.</b> thor's glass is the system's glass view behind the window's content. A glass box over
+            the graph would show the desktop in place of the curve. The panel is one glass box, and all else is drawn on it. thor cannot draw a glass box
+            inside a box it caches as a picture, so the root box is never cached.
+          </li>
+          <li>
+            <b>thor checks contrast against a flat colour.</b> It makes text readable against <code>base_100</code>, the colour the sheet paints with no glass.
+            It does not know the wallpaper. The tint, the veil and the halo are what hold contrast over a bright desktop.
+          </li>
+          <li><b>A <code>.Panel</code> takes no keys until a text field in it is clicked.</b> Section 09 records what this costs.</li>
+          <li><b>thor quits when the last <code>.Normal</code> window closes.</b> goui has no normal window at all. Addition 2 covers it.</li>
+          <li>
+            <b>Do not set <code>kit.colors.primary</code>.</b> A zero primary takes the system accent. Every kit control then matches the rest of the Mac. The
+            menu highlight takes it too.
+          </li>
+          <li><b>Hold <code>kit.appearance = .Dark</code>.</b> The tint, the veil and the graph colours were tuned for a dark sheet.</li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>Five thor additions</h3>
+          <p>thor does not have these yet. The first four are planned in <code>mac/odin/PLAN.md</code>. The fifth is new with the glass look.</p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>1. A menu bar item.</b> An <code>NSStatusItem</code> made through <code>objc_send</code>, with a left click and a right click.</li>
+          <li><b>2. Run with no normal window.</b> goui must keep playing with its panel closed.</li>
+          <li><b>3. A panel at a screen point.</b> <code>open_window</code> takes a position, so the panel opens under the menu bar item.</li>
+          <li><b>4. An open-file panel.</b> <code>NSOpenPanel</code> for Import file. This page opens the browser's file picker in its place.</li>
+          <li><b>5. A scroller.</b> <code>ui</code> holds the scroll state of a box and draws no bar for it. The panel needs a thin bar that shows while the content moves.</li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>Open checks</h3>
+          <p>Eight things are not settled. None of them changes the one panel.</p>
+        </div>
+        <ul class="doc-decision">
+          <li>
+            <b>Placing a window under a status item.</b> The panel must open right under the icon, on the screen that holds it. Check that a panel placed at the
+            item's screen point stays there on a second display.
+          </li>
+          <li>
+            <b>Changing the width while the panel is open.</b> <code>platform/window.odin</code> shows no call that sets a window's size. If thor cannot resize
+            an open panel, Wide closes the panel and opens it again at the other width.
+          </li>
+          <li>
+            <b>Modifiers on a panel that takes no keys.</b> The design reads Shift and Option from <code>Mouse_Press.modifiers</code>. Check that a press on a
+            panel that is not the key window still reports them.
+          </li>
+          <li><b>The open-file panel.</b> Until Addition 4 exists, Paste AutoEQ text covers the same job from the clipboard.</li>
+          <li>
+            <b>The icon while both builds run.</b> The thor build runs beside the current Mac app for a time. The same icon twice in the menu bar may confuse. A
+            tinted icon is one line of drawing. The owner has not picked one.
+          </li>
+          <li>
+            <b>The glass over a bright wallpaper.</b> This page shows the panel over one dark, coloured wallpaper. Check the real panel over a white one. If
+            the text fails there, deepen the tint.
+          </li>
+          <li>
+            <b>Glass on a box that floats.</b> A menu, a popover and a toast paint the popover colour today. Check whether such a box can take
+            <code>style.glass</code>. A glass menu over the graph would show the desktop, so the point menu keeps the popover colour either way.
+          </li>
+          <li>
+            <b>The corners of the panel.</b> The sheet has 22 px corners here. <code>platform/window.odin</code> shows no call that sets a window's corner
+            radius. Check that the root glass box rounds the panel itself.
+          </li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="why">
+        <header class="doc-head">
+          <span class="doc-head__index">09</span>
+          <div>
+            <h2>Why the design is this way</h2>
+            <p>
+              This section is the record of the decisions, with the paths that were tried and dropped. Lines marked
+              <span class="doc-owner">Owner</span> are decisions the owner of goui made.
+            </p>
+          </div>
+        </header>
+
+        <div class="doc-sub">
+          <h3>Where it started</h3>
+          <p>
+            goui began as a browser extension. Its panel is 360 px wide, with the tabs Listen, Tune and Library. In a wide window it shows the three as columns.
+            The Mac app shows that same panel in a floating window under its menu bar icon. The app is now being built again as a native Mac app with thor. This
+            design is the panel for that build.
+          </p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>The chain.</b> The three layers are a chain in fixed order, each with one colour and one switch. A layer not made yet keeps its place.</li>
+          <li><b>A/B is hold only.</b> It never stays down. Level match keeps both sides at one volume.</li>
+          <li><b>Auto preamp.</b> It stays, with the clip light.</li>
+          <li><b>dB sliders fill from 0 dB.</b> A boost and a reduction look different at a glance.</li>
+          <li><b>The drag rules.</b> A press chooses. The point moves after 5 px, from where it was grabbed. Shift gives fine steps. A Peak has Q handles. A double click makes a band.</li>
+          <li><b>The chosen band box.</b> It shows only the fields a type uses.</li>
+          <li><b>Mono digits.</b> Every number is in monospaced digits, so a value never jumps sideways as it changes.</li>
+          <li><b>One colour per meaning.</b> A band type has a colour and a layer has a colour. No control wears one.</li>
+          <li><b>One filter math.</b> The graph draws with the same filter math the engine plays.</li>
+          <li><b>A Set names presets.</b> Editing a preset updates every Set that uses it.</li>
+          <li><b>Plain rows.</b> No cards, no small labels over headings, no hint lines. The label, the control and the content say what is needed.</li>
+        </ul>
+        <p class="doc-caption">This is what the extension's panel gets right. All of it is kept.</p>
+
+        <div class="doc-sub">
+          <h3>What changed inside the panel</h3>
+          <p>The owner kept the one panel and its three tabs, and left the inside of the panel free to rearrange. Six things moved.</p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>One graph, above the tabs.</b> In the extension, Listen and Tune each drew a graph and the Library had none. Now one graph stays on screen on every tab, and it always takes a drag.</li>
+          <li><b>The wide form gives the graph the full width.</b> In the extension's columns the graph had one column, a third of the width. Now it spans all three.</li>
+          <li><b>One band table.</b> The extension showed the same bands as chips, as a number table and in the editing box. The band table is now the one list.</li>
+          <li><b>A/B is in the footer of every tab.</b> The compare is always in one place.</li>
+          <li><b>One measurement, one line.</b> A search result needed two lines at 360 px. Results now group under the headphone's name, so a line holds only the source, the kind and the rig.</li>
+          <li><b>A short message in place of hint lines.</b> "Applied", "Saved" and "Copied" show for a moment over the panel. Paste reads the clipboard at once, with no text box.</li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>What was removed</h3>
+          <p>Each of these is in the extension and not in the Mac panel.</p>
+        </div>
+        <ul class="doc-decision">
+          <li>
+            <b>The EQ main switch.</b> <span class="doc-owner">Owner.</span> The extension had a switch for the EQ beside the power. Power does its job. A/B
+            covers the short compare. Two switches that both silence the EQ confuse.
+          </li>
+          <li><b>Tall view.</b> The extension can turn the graph so pitch runs down the panel. The wide form gives pitch the room. A turned gain axis matches no other EQ.</li>
+          <li><b>The legend.</b> A fill above the 0 dB line is louder and one below is quieter. The spectrum moves with the music. Neither needs a key.</li>
+          <li><b>Band chips and the folded number table.</b> The band table is both.</li>
+          <li><b>The Paste and Export drawers.</b> The clipboard and a short message do each in one press.</li>
+          <li><b>Get started.</b> On the Mac the status line gives the one instruction, to press Allow. The empty Headphone row offers Find headphone. Help opens the site.</li>
+          <li><b>Reload panel.</b> It reloaded the web page inside the current Mac app. A native panel has no page to reload.</li>
+          <li>
+            <b>Wide panel is back.</b> An earlier version of this design removed it, for a reason that held only while a second window was the wide form. With
+            one window, the panel needs its own wide form again.
+          </li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>The look that was rejected</h3>
+          <p>
+            The first look of this panel copied the extension, with dark ink boxes on a tinted window. The owner saw it in a browser and rejected it. The
+            structure stayed. The look was built again on Liquid Glass.
+          </p>
+        </div>
+        <ul class="doc-decision">
+          <li>
+            <b>Rejected. Ink cards on glass.</b> <span class="doc-owner">Owner.</span> The window was glass under a 74 percent ink tint, so no wallpaper showed.
+            The graph, the chosen band box and the band table were three opaque dark boxes on it. The owner saw Liquid Glass with dark panels laid on it. The
+            panel is now one sheet. Each of the three is drawn on it.
+          </li>
+          <li>
+            <b>Rejected. The extension's look, forced onto thor.</b> <span class="doc-owner">Owner.</span> Liquid Glass is a different design language with
+            its own controls. The panel now takes kit's controls as kit draws them.
+          </li>
+          <li>
+            <b>The keycap.</b> A/B was a raised key with a bevel, a drop shadow and 2 px of travel. No other control had depth, so it looked like a part from
+            another app. It is now a capsule like its neighbours. Held, it shows the pressed tint.
+          </li>
+          <li>
+            <b>The chosen band box hides.</b> <span class="doc-owner">Owner.</span> With no band chosen, the box said so and took a third of the tab. The owner
+            called it useless. It now shows only while a band is chosen.
+          </li>
+          <li>
+            <b>The box moved under the table.</b> A box that opened above the table would push every row down at the press that chose one. Under the table,
+            the rows stay where they are. The table scrolls the chosen row into view when the box would cover it.
+          </li>
+          <li>
+            <b>The accent moved from paint to system control.</b> The acid covered the power switch, the curve, the chosen tab and every band switch. Beside six
+            type and layer colours, the panel looked like a neon dashboard. Controls now take the Mac's accent. The acid marks the played curve only.
+          </li>
+          <li>
+            <b>The old reason for an acid accent.</b> The accent was set to acid so a system accent could never match a type colour. That risk has another
+            answer now. The type and layer colours show only on the graph, a mark and a bar, where no control is.
+          </li>
+          <li>
+            <b>The tabs are a segmented control.</b> They were bold text links with an acid underline, and the largest text in the panel. Now they are kit's
+            segmented control, in the same type size as the rest.
+          </li>
+          <li>
+            <b>Lighter points.</b> A point had a thick ring, a black numeral and a dome. Ten of them crowded the curve. A point is now 16 px with a thin ring
+            and a white numeral. The area that takes a press is still 28 px.
+          </li>
+          <li><b>The level meter is white.</b> A mint meter was a second neon beside the acid. The clip light stays red.</li>
+          <li>
+            <b>The system's type and scroller.</b> The text is SF Pro in three sizes. A scroller shows only while the content moves. The extension's fonts and
+            its always-shown scroller are not Mac parts.
+          </li>
+          <li>
+            <b>What glass costs.</b> Contrast now depends on the wallpaper. The tint, the veil and the halo answer that on this page. Nobody has yet checked the
+            panel on a real Mac over a bright wallpaper. Section 08 lists the check.
+          </li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>The keyboard</h3>
+          <p>
+            A floating panel of this kind takes no keys until you click a text field in it. This is what keeps Space and the media keys with the music app
+            while the panel is open. It also means the graph cannot have keyboard shortcuts. Three answers were weighed.
+          </p>
+        </div>
+        <ul class="doc-decision">
+          <li>
+            <b>Chosen. The panel takes no keys.</b> The arrow-key nudges, Delete, Escape, a held A key for A/B and Cmd+F are removed. Shift and Option stay,
+            read at the press of a drag. A text field you click takes typing, Enter and Escape as any field does.
+          </li>
+          <li>
+            <b>Dropped. Keys while the Tune tab shows.</b> Space would stop pausing the music whenever that tab was open. A rule that depends on the tab is hard
+            to predict.
+          </li>
+          <li>
+            <b>Dropped. A switch that gives the panel the keys.</b> It is one more mode to learn and to forget in the wrong state. The shortcuts it buys are ones
+            the extension's panel never had.
+          </li>
+          <li>
+            <b>The trade.</b> The music app always keeps the keyboard. The person who tunes works with the pointer alone. They give up key nudges, and a compare
+            held on a key while the pointer stays on a band.
+          </li>
+        </ul>
+        <table class="doc-table">
+          <thead>
+            <tr><th>Removed key</th><th>What does its job</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Arrow keys nudge the chosen band</td><td>The step buttons on the Hz and dB fields. Shift and drag for a fine move</td></tr>
+            <tr><td>Delete removes the chosen band</td><td>Delete in the chosen band box and in the point's right-click menu</td></tr>
+            <tr><td>Escape drops the choice</td><td>A second press on the chosen band's row</td></tr>
+            <tr><td>Hold A for A/B</td><td>The A/B button, in the footer of every tab</td></tr>
+            <tr><td>Cmd+F opens the search</td><td>The field on the Library's Headphone page. Find headphone in the menu and in the Headphone pop-up opens it</td></tr>
+          </tbody>
+        </table>
+
+        <div class="doc-sub">
+          <h3>The two-window design that was rolled back</h3>
+          <p>
+            Before this design there was another, with two windows. A small Listen panel opened under the icon for the jobs that take seconds. A full Tune
+            window, 1080 px wide, held the graph, the band table and the Library as a sidebar. It was tried for three reasons.
+          </p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>Width for the graph.</b> A full window gave an octave about 100 px.</li>
+          <li><b>Keys for tuning.</b> A normal window takes the keyboard, so the nudges and the held A/B key worked there.</li>
+          <li><b>A light panel for quick jobs.</b> A Set switch never opened the full layout.</li>
+          <li>
+            <b>Rolled back.</b> <span class="doc-owner">Owner.</span> The owner read that design and chose the one panel. A full Tune window is more than the app
+            needs. One window is less to deal with than several, and less stressful.
+          </li>
+          <li>
+            <b>The sidebar was unclear.</b> <span class="doc-owner">Owner.</span> On a Mac a sidebar is for navigation or a file tree. This one held things to
+            pick and apply, which broke that pattern. The Library is a tab again.
+          </li>
+          <li>
+            <b>An uncommon layout, chosen knowingly.</b> <span class="doc-owner">Owner.</span> Three columns in a floating panel is not a common Mac design. The
+            owner chose it for the simplicity of a single window.
+          </li>
+        </ul>
+        <table class="doc-table">
+          <thead>
+            <tr><th>From the two-window design</th><th>Now</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>One graph that always shows</td><td>Kept, above the tabs</td></tr>
+            <tr><td>The band table, one row per layer with its bands under it</td><td>Kept, in the Tune tab</td></tr>
+            <tr><td>The right-click menu on a point, Option-drag Solo, the readout</td><td>Kept</td></tr>
+            <tr><td>The name popover and the short messages</td><td>Kept</td></tr>
+            <tr><td>The Tune window and the Library sidebar</td><td>Gone. The panel is the one window</td></tr>
+            <tr><td>The search as a dialog over the window, opened with Cmd+F</td><td>Gone. The search is a field on the Library's Headphone page</td></tr>
+            <tr><td>A line to drag under the graph for its height</td><td>Gone. The graph has one height at each width</td></tr>
+            <tr><td>Bass, Vocals and Treble in a strip under the graph</td><td>Gone. They are in the Listen tab only</td></tr>
+            <tr><td>The key rules</td><td>Gone, as the keyboard part above records</td></tr>
+          </tbody>
+        </table>
+
+        <div class="doc-sub">
+          <h3>What the one panel costs</h3>
+          <p>An earlier comparison ranked a one-panel design second, on three counts. Each has an answer here, and one of the answers is a loss.</p>
+        </div>
+        <ul class="doc-decision">
+          <li><b>The person who tunes gets no keyboard.</b> This holds. The keyboard part above records the trade.</li>
+          <li>
+            <b>Every Set switch would open the full layout.</b> The panel opens at the width it had last, and 360 px is where it starts. The Sets submenu and
+            <code>goui set</code> switch a Set without opening it at all.
+          </li>
+          <li>
+            <b>A 1000 px sheet under the menu bar needs rules for a click outside it.</b> There is one rule. The panel stays open until you press the icon again.
+            Tuning means going to the music app and back, so a panel that closed on a click elsewhere would close on each trip.
+          </li>
+          <li>
+            <b>One layer is still in three places.</b> Its switch is in Listen, its bands are in Tune and its presets are in the Library. The wide form shows the
+            three together. The narrow one does not.
+          </li>
+          <li><b>The narrow graph is tight.</b> An octave gets about 30 px at 360 px. Zoom and Wide are the two ways out.</li>
+        </ul>
+
+        <div class="doc-sub">
+          <h3>One more direction that was dropped</h3>
+          <p>A third design made the graph the whole window.</p>
+        </div>
+        <ul class="doc-decision doc-decision--one">
+          <li>
+            <b>The instrument.</b> One small floating window, 560 by 320, was all graph under a slim bar. The three sliders became handles on the graph. The
+            band editor was a popover. The Library was a search dialog. It was dropped on four counts. The popover covered the curve at the spot you tune. Three
+            more handles crowded the ten points of an AutoEQ file. A search dialog hides what you saved until you type. It took no keys either.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <script src="mac-proposals.js"></script>
+  </body>
+</html>

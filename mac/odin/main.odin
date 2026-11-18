@@ -1,0 +1,155 @@
+// goui for Mac: a menu bar item, one panel, and the engine that plays the Mac's sound.
+package main
+
+import "core:time"
+import "engine"
+import "thor/app"
+import "thor/kit"
+import "thor/platform"
+import "thor/ui"
+
+PANEL_NARROW_WIDTH_PT :: 360.0
+PANEL_WIDE_WIDTH_PT :: 1000.0
+PANEL_NARROW_HEIGHT_PT :: 540.0
+PANEL_WIDE_HEIGHT_PT :: 680.0
+PANEL_GAP_PT :: 6.0
+
+State :: struct {
+	is_power_on:      bool,
+	is_comparing:     bool,
+	is_level_matched: bool,
+	is_wide:          bool,
+	is_panel_open:    bool,
+	is_sound_dirty:   bool,
+	is_solo_on:       bool,
+	tab:              string,
+	chosen_band:      Band_Ref,
+	solo_band:        Band_Ref,
+	is_plot_dragging: bool,
+	drag_start_frequency_hz: f64,
+	drag_start_gain_db:      f64,
+}
+
+state: State
+
+// The sound the panel edits, and the engine that plays it.
+config: Config
+audio_engine: engine.Engine
+
+to_default_state :: proc() -> State {
+	return {is_power_on = true, tab = "listen"}
+}
+
+main :: proc() {
+	kit.appearance = .Dark
+	state = to_default_state()
+	config = new_config()
+
+	platform.make_status_item("goui", app.resource_path("icon16.png"))
+
+	engine.init(&audio_engine, to_sound())
+	if state.is_power_on do engine.start(&audio_engine)
+
+	window_config := to_panel_config()
+	window_config.is_menu_bar_app = true
+	app.run(window_config, frame)
+}
+
+// The panel's frame. The menu bar item lives outside every window, so its state is read here.
+frame :: proc() {
+	engine.tick(&audio_engine)
+
+	// The panel's close button closes its window, so the open state follows the window.
+	if !app.is_window_open(app.MAIN_WINDOW) do state.is_panel_open = false
+
+	platform.set_status_menu(
+		{
+			{
+				id = "turn_goui_off",
+				label = "Turn goui off" if state.is_power_on else "Turn goui on",
+			},
+			{id = "open_panel", label = "Open panel"},
+		},
+	)
+	platform.set_status_item_dimmed(!state.is_power_on)
+
+	if platform.is_status_clicked() do toggle_panel()
+
+	if ui.is_menu_picked("turn_goui_off") {
+		set_power(!state.is_power_on)
+	}
+	if ui.is_menu_picked("open_panel") do show_panel()
+
+	build_panel()
+
+	if state.is_sound_dirty {
+		state.is_sound_dirty = false
+		engine.set_sound(&audio_engine, to_sound())
+	}
+
+	// The engine needs frames while it builds, retries or runs, so its meters and watch move.
+	if state.is_power_on do ui.request_frame_after(100 * time.Millisecond)
+}
+
+set_power :: proc(is_on: bool) {
+	is_changed := state.is_power_on != is_on
+	state.is_power_on = is_on
+	if !is_changed do return
+
+	if is_on do engine.start(&audio_engine)
+	else do engine.stop(&audio_engine)
+	state.is_sound_dirty = true
+}
+
+toggle_panel :: proc() {
+	if state.is_panel_open {
+		app.hide_window(app.MAIN_WINDOW)
+		state.is_panel_open = false
+		return
+	}
+
+	show_panel()
+}
+
+show_panel :: proc() {
+	app.open_window(app.MAIN_WINDOW, to_panel_config(), frame)
+	if origin, ok := to_panel_origin(); ok do app.place_window(app.MAIN_WINDOW, origin)
+	state.is_panel_open = true
+}
+
+// shortcut: thor cannot set an open window's width, so Wide closes the panel and opens it again.
+rebuild_panel :: proc() {
+	app.close_window(app.MAIN_WINDOW)
+	show_panel()
+}
+
+to_panel_config :: proc() -> app.Config {
+	width := to_panel_width(state.is_wide)
+	height: f32 = f32(PANEL_WIDE_HEIGHT_PT if state.is_wide else PANEL_NARROW_HEIGHT_PT)
+
+	return {
+		title = "goui",
+		size = {width, height},
+		min_size = {width, height},
+		kind = .Panel,
+		is_blurred = true,
+	}
+}
+
+to_panel_width :: proc(is_wide: bool) -> f32 {
+	return PANEL_WIDE_WIDTH_PT if is_wide else PANEL_NARROW_WIDTH_PT
+}
+
+// The panel's top left: its right edge under the item's, its top edge under the menu bar.
+// The rect holds x, y, width and height.
+to_panel_origin :: proc() -> ([2]f32, bool) {
+	item, ok := platform.status_item_rect()
+	if !ok do return {}, false
+	item_x, item_y, item_width, item_height := item[0], item[1], item[2], item[3]
+
+	return {
+			item_x + item_width - to_panel_width(state.is_wide),
+			item_y + item_height + PANEL_GAP_PT,
+		},
+		true
+}

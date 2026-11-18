@@ -1,0 +1,214 @@
+// The panel: one glass sheet holding the header, the curve, the tabs and the footer.
+package main
+
+// The sheet's material, from design/mac-proposals.css.
+SHEET_TINT :: [4]f32{18 / 255.0, 18 / 255.0, 22 / 255.0, 0.46}
+SHEET_CORNER_RADIUS_PT :: 22.0
+
+import "core:fmt"
+import "engine"
+import "thor/kit"
+import "thor/ui"
+
+PLOT_HEIGHT_PT :: 168.0
+
+TAB_IDS := [2]string{"listen", "tune"}
+TAB_LABELS := [2]string{"Listen", "Tune"}
+
+build_panel :: proc() {
+	if ui.col(
+		"panel",
+		{
+			width = ui.fill(),
+			height = ui.fill(),
+			gap = 8,
+			padding = {0, 12, 0, 0},
+			bg = SHEET_TINT,
+			glass = .Regular,
+			corner_radius = SHEET_CORNER_RADIUS_PT,
+			shadows = {{color = {1, 1, 1, 0.45}, offset = {0, 1}, blur = 0, is_inset = true}},
+		},
+	) {
+		build_header()
+		build_zoom_row()
+
+		area := ui.box("plot_area", {width = ui.fill(), height = ui.points(PLOT_HEIGHT_PT)})
+		if ui.scope(area) {
+			build_plot()
+		}
+
+		build_tab_row()
+
+		if ui.col("tab_content", {width = ui.fill(), height = ui.fill(), flags = {.Scroll, .Clip}, padding = {0, 0, 0, 10}}) {
+			ui.current_parent().label = "Tab content"
+
+			switch state.tab {
+			case "listen":
+				build_listen_tab()
+			case "tune":
+				build_tune_tab()
+			case:
+			}
+		}
+
+		kit.divider()
+		build_footer()
+	}
+}
+
+build_header :: proc() {
+	if ui.row(
+		"header",
+		{
+			width = ui.fill(),
+			height = ui.points(26),
+			align = .Center,
+			gap = 8,
+			padding = {12, 0, 12, 0},
+		},
+	) {
+		power := kit.toggle("power", &state.is_power_on, "Power", is_label_hidden = true)
+		if power.is_changed do set_power(state.is_power_on)
+		kit.text(to_status_text(), kit.with_opacity(kit.colors.base_content, 0.7))
+		build_level()
+	}
+}
+
+to_status_text :: proc() -> string {
+	if !state.is_power_on do return "goui is off"
+	if state.is_comparing do return "A/B held, EQ off"
+	if state.is_plot_dragging do return plot_state.readout_text
+
+	switch audio_engine.status {
+	case .starting:
+		return "Starting goui"
+	case .running:
+		return "Playing all Mac audio"
+	case .waiting_to_retry:
+		return "Starting again shortly"
+	case .stopped:
+		return "Not playing"
+	}
+
+	return ""
+}
+
+build_level :: proc() {
+	level_db, has_level := engine.read_level_db(&audio_engine)
+	is_clipped := engine.read_clipped(&audio_engine)
+
+	if ui.row("level", {align = .Center, gap = 6}) {
+		bar_ratio := f32(clamp((level_db + 60) / 60, 0, 1)) if has_level else 0
+		bar := ui.box(
+			"level_bar",
+			{
+				width = ui.points(LEVEL_BAR_WIDTH_PT),
+				height = ui.points(SLIDER_TRACK_HEIGHT_PT),
+				corner_radius = 2,
+				bg = kit.with_opacity(kit.colors.base_content, kit.TRACK_OPACITY),
+				flags = {.Clip},
+			},
+		)
+		if ui.scope(bar) {
+			ui.box(
+				"",
+				{
+					width = ui.points(LEVEL_BAR_WIDTH_PT * bar_ratio),
+					height = ui.fill(),
+					bg = kit.colors.base_content,
+				},
+			)
+		}
+
+		value_text := "-- dB" if !has_level else fmt.tprintf("%.1f dB", level_db)
+		ui.box(
+			"level_value",
+			{
+				width = ui.points(LEVEL_VALUE_WIDTH_PT),
+				font_family = .Mono,
+				font_size = 12,
+				text_align = .End,
+			},
+			value_text,
+		)
+
+		clip_color := kit.with_opacity(kit.colors.base_content, kit.TRACK_OPACITY)
+		if is_clipped do clip_color = kit.colors.error
+		ui.box(
+			"clip_light",
+			{width = ui.points(7), height = ui.points(7), corner_radius = 3.5, bg = clip_color},
+		)
+	}
+}
+
+build_zoom_row :: proc() {
+	if ui.row("zoom_row", {width = ui.fill(), align = .Center, justify = .End, padding = {12, 0, 12, 0}}) {
+		zoom_id := ZOOM_LABELS[int(plot_state.zoom)]
+		options := make([]kit.Option, 4, context.temp_allocator)
+		for label, index in ZOOM_LABELS do options[index] = {id = label, label = label}
+		if kit.segmented("zoom", &zoom_id, options[:], size = .Small).is_changed {
+			for label, index in ZOOM_LABELS {
+				if label == zoom_id do plot_state.zoom = Zoom(index)
+			}
+		}
+	}
+}
+
+build_tab_row :: proc() {
+	tab_row := ui.box("tab_row", {width = ui.fill(), height = ui.points(34), padding = {12, 0, 12, 0}})
+	if ui.scope(tab_row) {
+		tab := state.tab
+		options := make([]kit.Option, 2, context.temp_allocator)
+		for label, index in TAB_LABELS do options[index] = {id = TAB_IDS[index], label = label}
+		kit.segmented("tabs", &tab, options[:], size = .Medium)
+		state.tab = tab
+	}
+}
+
+build_footer :: proc() {
+	if ui.row("footer", {width = ui.fill(), align = .Center, gap = 8, padding = {12, 8, 12, 12}}) {
+		ab := kit.button(
+			"ab",
+			"A/B",
+			size = .Small,
+			style = {height = ui.points(24), width = ui.fill(), corner_radius = 12},
+		)
+		if ab.is_held != state.is_comparing {
+			state.is_comparing = ab.is_held
+			state.is_sound_dirty = true
+		}
+
+		level_match := kit.toggle_chip("level_match", &state.is_level_matched, "Level match")
+		if level_match.is_changed do state.is_sound_dirty = true
+
+		wide := kit.toggle_chip("wide", &state.is_wide, "Wide")
+		if wide.is_changed do rebuild_panel()
+	}
+}
+
+// The sound the engine plays: the layers, the sliders, the preamp, and Solo over the lot.
+to_sound :: proc() -> engine.Sound {
+	if state.solo_band.role == state.solo_band.role {
+		band, ok := find_band(&config, state.solo_band)
+		if ok {
+			played := [1]engine.Band{to_config_band(band^)}
+			preamp_db := f64(config.preamp_db)
+			if config.auto_preamp do preamp_db = engine.auto_preamp_db(played[:])
+
+			return {enabled = state.is_power_on, preamp_db = engine.to_clamped_preamp_db(preamp_db), bands = clone_played(played[:])}
+		}
+	}
+
+	return to_played_sound(&config, state.is_power_on, state.is_comparing, state.is_level_matched)
+}
+
+clone_played :: proc(bands: []engine.Band) -> [dynamic]engine.Band {
+	cloned := make([dynamic]engine.Band, len(bands))
+	copy(cloned[:], bands)
+
+	return cloned
+}
+
+mark_playback_changed :: proc() {
+	state.is_sound_dirty = true
+}
