@@ -5,7 +5,7 @@ import "core:math"
 import "engine"
 
 SPECTRUM_SIZE :: 4096
-SPECTRUM_BAR_COUNT :: 96
+SPECTRUM_BAR_COUNT :: 128
 // Below this the bars stay empty, so a quiet room does not look half full.
 SPECTRUM_FLOOR_DB :: -55.0
 // A full-scale sine reads this at its peak bin after the Hann window.

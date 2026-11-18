@@ -221,7 +221,8 @@ build_spectrum_bars_ui :: proc() {
 	for bar in 0 ..< bar_count {
 		share := f32(bar) / f32(bar_count)
 		x := share * size.x
-		width := size.x / f32(bar_count) - 1
+		// Neighbours touch, so a tone reads as one peak and not as stray lines.
+		width := size.x / f32(bar_count) + 0.5
 		height := spectrum.bars[bar] * size.y
 		if height < 1 do continue
 		right := min(x + max(width, 1), size.x)
