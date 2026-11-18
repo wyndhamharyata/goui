@@ -185,6 +185,22 @@ build_layer_menu :: proc(role: Layer_Role) {
 	if copy_pick.is_activated do copy_layer_text(role)
 	if paste_pick.is_activated do paste_layer_text(role)
 	if import_pick.is_activated do import_layer_file(role)
+
+	if role == .Ear {
+		if kit.menu_item("measure_ear", "Measure my ear").is_activated do measure_my_ear()
+	}
+}
+
+// The test measures what the person hears, so the ear layer comes off first.
+measure_my_ear :: proc() {
+	slot := &config.layers[int(Layer_Role.Ear)]
+	if slot.has_layer && slot.layer.on {
+		slot.layer.on = false
+		mark_playback_changed()
+	}
+
+	platform.open_url("https://eqbyear.com")
+	kit.show_toast("My ear is off. Measure it in the browser.")
 }
 
 copy_layer_text :: proc(role: Layer_Role) {
