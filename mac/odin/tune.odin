@@ -2,7 +2,9 @@
 package main
 
 import "core:fmt"
+import "core:strings"
 import "thor/kit"
+import "thor/platform"
 import "thor/ui"
 
 TUNE_ROW_HEIGHT_PT :: 26.0
@@ -52,6 +54,11 @@ build_layer_table :: proc(role: Layer_Role) {
 		on := kit.toggle(fmt.tprintf("layer_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
 		if on.is_changed do mark_sound_dirty()
 		kit.text(slot.layer.name, width = ui.fill(), weight = .Medium)
+		if is_layer_edited(role) {
+			save := kit.button(fmt.tprintf("layer_save_%d", int(role)), "Save", size = .Small)
+			if save.is_activated do save_preset(role, slot.layer.name)
+		}
+
 		add := kit.button(
 			fmt.tprintf("add_band_%d", int(role)),
 			"Add band",
@@ -63,6 +70,8 @@ build_layer_table :: proc(role: Layer_Role) {
 			choose_band(ref)
 			mark_sound_dirty()
 		}
+
+		build_layer_menu(role)
 	}
 
 	if ui.col(fmt.tprintf("bands_%d", int(role)), {width = ui.fill(), gap = 0, padding = {6, 0, 6, 0}}) {
@@ -89,7 +98,10 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 	)
 	row.label = fmt.tprintf("%s band at %.0f hertz", BAND_TYPE_LABELS[int(band.type)], band.frequency_hz)
 	if ui.scope(row) {
-		if ui.here().is_activated do choose_band(ref)
+		if ui.here().is_activated {
+			if is_chosen do drop_band_choice()
+			else do choose_band(ref)
+		}
 
 		if ui.row("", {width = ui.fill(), align = .Center, gap = 8}) {
 			ui.box(
@@ -143,6 +155,80 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			if on.is_changed do mark_sound_dirty()
 		}
 	}
+}
+
+build_layer_menu :: proc(role: Layer_Role) {
+	more := kit.button(fmt.tprintf("layer_more_%d", int(role)), "", "ellipsis", variant = .Ghost, size = .Small)
+	more.box.label = fmt.tprintf("%s menu", LAYER_LABELS[int(role)])
+	if more.is_activated {
+		state.tune_menu_role = role
+		state.is_tune_menu_open = true
+	}
+
+	if state.tune_menu_role != role || !state.is_tune_menu_open do return
+	if !kit.menu(fmt.tprintf("layer_menu_%d", int(role)), &state.is_tune_menu_open, more.box, ui.points(190)) do return
+
+	if kit.menu_item("copy_layer", "Copy AutoEQ text").is_activated do copy_layer_text(role)
+	if kit.menu_item("paste_layer", "Paste AutoEQ text").is_activated do paste_layer_text(role)
+}
+
+copy_layer_text :: proc(role: Layer_Role) {
+	slot := &config.layers[int(role)]
+	if !slot.has_layer do return
+
+	platform.set_clipboard(to_layer_auto_eq_text(&slot.layer))
+	kit.show_toast("Copied")
+}
+
+paste_layer_text :: proc(role: Layer_Role) {
+	text := platform.read_clipboard()
+	if text == "" do return
+
+	bands, _, ok := parse_autoeq_text(text)
+	if !ok {
+		kit.show_toast("The clipboard holds no AutoEQ file", .Error)
+		return
+	}
+
+	slot := &config.layers[int(role)]
+	slot.has_layer = true
+	slot.layer.on = true
+	slot.layer.source = "Pasted"
+	slot.layer.name = "Pasted"
+	slot.layer.is_edited = false
+	slot.layer.auto = {}
+	delete(slot.layer.bands)
+	slot.layer.bands = bands
+
+	drop_band_choice()
+	mark_playback_changed()
+	kit.show_toast(fmt.tprintf("Pasted %d bands", len(bands)))
+}
+
+to_layer_auto_eq_text :: proc(layer: ^Layer) -> string {
+	lines := make([dynamic]string, 0, len(layer.bands) + 1, context.temp_allocator)
+	append(&lines, "Preamp: 0.0 dB")
+
+	for band, index in layer.bands {
+		gain := ""
+		has_gain := band.type == .Peak || band.type == .Low_Shelf || band.type == .High_Shelf
+		if has_gain do gain = fmt.tprintf(" Gain %.1f dB", band.gain_db)
+
+		append(
+			&lines,
+			fmt.tprintf(
+				"Filter %d: %s %s Fc %.0f Hz%s Q %.2f",
+				index + 1,
+				"ON" if band.on else "OFF",
+				STORED_BAND_TYPE_KEYS[int(band.type)],
+				band.frequency_hz,
+				gain,
+				band.q,
+			),
+		)
+	}
+
+	return strings.join(lines[:], "\n")
 }
 
 // The chosen band's box. It draws nothing while no band is chosen.

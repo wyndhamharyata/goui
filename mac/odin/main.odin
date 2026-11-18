@@ -31,6 +31,8 @@ State :: struct {
 	solo_band:        Band_Ref,
 	is_plot_dragging: bool,
 	is_option_solo:   bool,
+	tune_menu_role:   Layer_Role,
+	is_tune_menu_open: bool,
 	drag_start_frequency_hz: f64,
 	drag_start_gain_db:      f64,
 }

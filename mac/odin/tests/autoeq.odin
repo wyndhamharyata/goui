@@ -84,3 +84,21 @@ picking_another_target_adds_the_bands_that_move_the_curve :: proc(t: ^testing.T)
 	testing.expect(t, len(layer.bands) > 2, "the fitted bands are missing")
 	testing.expect(t, layer.auto.target == target_set.labels[1], "the chosen target is not kept")
 }
+
+@(test)
+copying_a_layer_and_pasting_it_back_keeps_its_bands :: proc(t: ^testing.T) {
+	open_panel()
+	defer close_panel()
+
+	goui.config.layers[0].layer.bands = goui.clone_bands([]goui.Band{goui.new_band(1000, 6)}[0:1])
+
+	goui.copy_layer_text(.Headphone)
+	clear(&goui.config.layers[0].layer.bands)
+	goui.paste_layer_text(.Headphone)
+
+	testing.expect(t, len(goui.config.layers[0].layer.bands) == 1, "the pasted layer has no band")
+	if len(goui.config.layers[0].layer.bands) != 1 do return
+
+	band := goui.config.layers[0].layer.bands[0]
+	testing.expect(t, band.frequency_hz == 1000 && band.gain_db == 6, "the pasted band is not the copied one")
+}

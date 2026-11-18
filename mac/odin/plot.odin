@@ -8,7 +8,7 @@ import "thor/kit"
 import "thor/render"
 import "thor/ui"
 
-PLOT_LABEL_GUTTER_PT :: 15.0
+PLOT_LABEL_GUTTER_PT :: 22.0
 PLOT_MIN_DB :: -15.0
 PLOT_MAX_DB :: 15.0
 PLOT_CURVE_POINT_COUNT :: 480
@@ -189,7 +189,7 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 			"",
 			{
 				flags         = {.Floating},
-				pos           = {x, size.y - 14},
+				pos           = {x, size.y - 13},
 				width         = ui.points(20),
 				font_family   = .Mono,
 				font_size     = 9,
