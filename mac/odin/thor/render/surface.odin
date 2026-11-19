@@ -90,10 +90,18 @@ _draw_window :: proc(target: ^Target, drawable: ^CA.MetalDrawable, buf: ^MTL.Buf
 	cmd_buf := _state.queue->commandBuffer()
 	_encode_pass(cmd_buf, drawable->texture(), buf)
 	_commit_rasters()
-	cmd_buf->presentDrawable(drawable)
-	cmd_buf->commit()
 	cmd_buf->retain()
 	target.cmd_bufs[slot] = cmd_buf
+
+	if intrinsics.objc_send(bool, target.layer, "presentsWithTransaction") {
+		cmd_buf->commit()
+		cmd_buf->waitUntilScheduled()
+		intrinsics.objc_send(nil, drawable, "present")
+		return
+	}
+
+	cmd_buf->presentDrawable(drawable)
+	cmd_buf->commit()
 }
 
 // Keeps this frame so the next frame that matches it can skip drawing.

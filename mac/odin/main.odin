@@ -39,10 +39,10 @@ State :: struct {
 	drag_start_frequency_hz: f64,
 	drag_start_gain_db:      f64,
 	// The size the window is animating toward, in points. Zero when it sits still.
-	resize_to:         [2]f32,
-	resize_from:       [2]f32,
+	resize_to:         f32,
+	resize_from:       f32,
 	resize_started_at: time.Tick,
-	// The width the sheet draws at while the window walks, or 0 for the window's width.
+	// The width the sheet draws at, or 0 before the first walk.
 	panel_width_pt:    f32,
 }
 
@@ -185,7 +185,7 @@ frame :: proc() {
 	build_spectrum_bars()
 	build_panel()
 
-	// The window walks to its wanted size, so the content grows with it.
+	// The sheet walks to its wanted width, and the clicks beside it go to the windows below.
 	tick_panel_resize()
 
 	if state.is_sound_dirty {
@@ -233,63 +233,41 @@ show_panel :: proc() {
 }
 
 rebuild_panel :: proc() {
-	state.resize_from = ui.window_size()
-	state.resize_to = to_panel_config().size
+	state.resize_from = read_panel_width()
+	state.resize_to = to_panel_width(state.is_wide)
 	state.resize_started_at = time.tick_now()
 }
 
-// The window walks to its wanted size over PANEL_RESIZE_SECONDS, timed by the clock so a late
+// The sheet walks to its wanted width over PANEL_RESIZE_SECONDS, timed by the clock so a late
 // frame covers more ground instead of more frames covering the same ground twice.
 tick_panel_resize :: proc() {
-	if state.resize_to == {} do return
+	window := ui.window_size()
+	app.set_window_hit_rect(app.MAIN_WINDOW, {window.x - read_panel_width(), 0, window.x, window.y})
 
-	if platform.is_headless() {
-		app.resize_window(app.MAIN_WINDOW, state.resize_to)
-		state.resize_to = {}
-
-		return
-	}
+	if state.resize_to == 0 do return
 
 	now := time.tick_now()
 	elapsed_seconds := time.duration_seconds(time.tick_diff(state.resize_started_at, now))
 	share := clamp(elapsed_seconds / PANEL_RESIZE_SECONDS, 0, 1)
+	if platform.is_headless() do share = 1
 
-	start := state.resize_from
-	wanted := state.resize_to
-	// Whole points keep the window's edge on a pixel, instead of flickering between two.
-	next := [2]f32 {
-		math.round(start.x + (wanted.x - start.x) * f32(share)),
-		math.round(start.y + (wanted.y - start.y) * f32(share)),
-	}
+	// Whole points keep the sheet's edge on a pixel, instead of flickering between two.
+	next := math.round(state.resize_from + (state.resize_to - state.resize_from) * f32(share))
 
-	is_arrived := share >= 1
-	size := wanted if is_arrived else next
-
-	// The window takes the larger width at once and only the sheet walks. A moving window shows its
-	// new frame a frame before its new picture and glass, which flickers at the edge.
-	window_size := wanted if is_arrived else [2]f32{max(start.x, wanted.x), max(start.y, wanted.y)}
-	if window_size != ui.window_size() {
-		app.resize_window(app.MAIN_WINDOW, window_size)
-
-		// The window keeps its right edge under the item's right edge, so it grows and shrinks in place.
-		if origin, ok := to_panel_origin(window_size.x); ok do app.place_window(app.MAIN_WINDOW, origin)
-	}
-
-	state.panel_width_pt = 0 if is_arrived else size.x
-	if is_arrived do state.resize_to = {}
+	state.panel_width_pt = next
+	if share >= 1 do state.resize_to = 0
 
 	ui.request_frame_after(16 * time.Millisecond)
 }
 
 to_panel_config :: proc() -> app.Config {
-	width := to_panel_width(state.is_wide)
 	height: f32 = f32(PANEL_WIDE_HEIGHT_PT if state.is_wide else PANEL_NARROW_HEIGHT_PT)
 
+	// A resized window shows its new frame a frame before its picture, so only the sheet changes width.
 	return {
 		title = "goui",
-		size = {width, height},
-		// The window resizes between the two forms, so the smaller form is the floor it never dips under.
-		min_size = {PANEL_NARROW_WIDTH_PT, PANEL_NARROW_HEIGHT_PT},
+		size = {PANEL_WIDE_WIDTH_PT, height},
+		min_size = {PANEL_WIDE_WIDTH_PT, PANEL_NARROW_HEIGHT_PT},
 		kind = .Panel,
 		is_blurred = true,
 	}
@@ -305,7 +283,7 @@ to_panel_width :: proc(is_wide: bool) -> f32 {
 read_panel_width :: proc() -> f32 {
 	if state.panel_width_pt > 0 do return state.panel_width_pt
 
-	return ui.window_size().x
+	return to_panel_width(state.is_wide)
 }
 
 to_panel_origin :: proc(panel_width: f32) -> ([2]f32, bool) {

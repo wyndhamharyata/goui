@@ -86,11 +86,15 @@ wide_switches_the_panel_between_its_two_widths :: proc(t: ^testing.T) {
 	defer close_panel()
 
 	headless.click("wide")
-	testing.expect(t, strings.has_prefix(headless.tree(), "window 1000×"), headless.tree())
+	headless.settle()
+	panel := headless.find("panel").rect
+	testing.expect_value(t, panel[2] - panel[0], 1000)
 	testing.expect(t, strings.contains(headless.tree(), "toggle \"Wide\" on"), headless.tree())
 
 	headless.click("wide")
-	testing.expect(t, strings.has_prefix(headless.tree(), "window 360×"), headless.tree())
+	headless.settle()
+	panel = headless.find("panel").rect
+	testing.expect_value(t, panel[2] - panel[0], 360)
 }
 
 @(test)

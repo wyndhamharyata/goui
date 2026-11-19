@@ -216,6 +216,21 @@ set_window_frame :: proc(window: ^Native_Window, size: [2]f32, top_left: [2]f32,
 	objc_send(nil, window.ns_window, "setContentMinSize:", content.size)
 }
 
+// Lets the clicks outside rect, in points from the window's top left, through to the windows below.
+set_window_hit_rect :: proc(window: ^Native_Window, rect: [4]f32) {
+	if _headless.is_on || window.is_closed do return
+
+	mouse := NS.Event.mouseLocation()
+	frame := window.ns_window->frame()
+	x := f32(mouse.x - frame.origin.x)
+	y := f32(frame.origin.y + frame.size.height - mouse.y)
+	is_inside := x >= rect[0] && x < rect[2] && y >= rect[1] && y < rect[3]
+
+	// Setting it on each frame drops the click in progress, so it changes only on a change.
+	is_ignoring := bool(objc_send(NS.BOOL, window.ns_window, "ignoresMouseEvents"))
+	if is_ignoring == is_inside do objc_send(nil, window.ns_window, "setIgnoresMouseEvents:", NS.BOOL(!is_inside))
+}
+
 // Moves the window so its top left is at this point, in points from the top left of the screen
 // the item is on. With no item it does nothing.
 set_window_origin :: proc(window: ^Native_Window, top_left: [2]f32) {

@@ -104,6 +104,11 @@ _apply_pending_window_frame :: proc(window: ^Window) {
 	_has_pending_size, _has_pending_origin = false, false
 }
 
+// Call it each frame to let the clicks outside rect, in points from the top left, through to the windows below.
+set_window_hit_rect :: proc(id: string, rect: [4]f32) {
+	if window := _find_window(id); window != nil do platform.set_window_hit_rect(window._platform, rect)
+}
+
 // Hides the window without closing it. open_window brings it back.
 hide_window :: proc(id: string) {
 	if window := _find_window(id); window != nil do platform.hide_window(window._platform)
