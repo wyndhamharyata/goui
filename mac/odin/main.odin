@@ -15,6 +15,8 @@ PANEL_WIDE_WIDTH_PT :: 1000.0
 PANEL_NARROW_HEIGHT_PT :: 620.0
 PANEL_WIDE_HEIGHT_PT :: 680.0
 PANEL_GAP_PT :: 6.0
+// The wide switch resizes over this many seconds, so the pane grows with its content.
+PANEL_RESIZE_SECONDS :: 0.3
 
 State :: struct {
 	is_power_on:      bool,
@@ -35,6 +37,10 @@ State :: struct {
 	is_tune_menu_open: bool,
 	drag_start_frequency_hz: f64,
 	drag_start_gain_db:      f64,
+	// The size the window is animating toward, in points. Zero when it sits still.
+	resize_to:         [2]f32,
+	resize_from:       [2]f32,
+	resize_started_at: time.Tick,
 }
 
 state: State
@@ -176,6 +182,9 @@ frame :: proc() {
 	build_spectrum_bars()
 	build_panel()
 
+	// The window walks to its wanted size, so the content grows with it.
+	tick_panel_resize()
+
 	if state.is_sound_dirty {
 		state.is_sound_dirty = false
 		engine.set_sound(&audio_engine, to_sound())
@@ -184,8 +193,13 @@ frame :: proc() {
 	tick_autoeq_fetch()
 	save_pending_state()
 
-	// The engine needs frames while it builds, retries or runs, so its meters and watch move.
-	if state.is_power_on do ui.request_frame_after(100 * time.Millisecond)
+	// The panel draws at the frame rate while it shows, so the meters and the spectrum read smooth.
+	// Closed, only the engine's watch needs a frame now and then.
+	if state.is_panel_open {
+		ui.request_frame_after(16 * time.Millisecond)
+	} else if state.is_power_on {
+		ui.request_frame_after(100 * time.Millisecond)
+	}
 }
 
 set_power :: proc(is_on: bool) {
@@ -216,8 +230,44 @@ show_panel :: proc() {
 }
 
 rebuild_panel :: proc() {
-	app.resize_window(app.MAIN_WINDOW, to_panel_config().size)
+	state.resize_from = ui.window_size()
+	state.resize_to = to_panel_config().size
+	state.resize_started_at = time.tick_now()
+}
+
+// The window walks to its wanted size over PANEL_RESIZE_SECONDS, timed by the clock so a late
+// frame covers more ground instead of more frames covering the same ground twice.
+tick_panel_resize :: proc() {
+	if state.resize_to == {} do return
+
+	if platform.is_headless() {
+		app.resize_window(app.MAIN_WINDOW, state.resize_to)
+		state.resize_to = {}
+
+		return
+	}
+
+	now := time.tick_now()
+	elapsed_seconds := time.duration_seconds(time.tick_diff(state.resize_started_at, now))
+	share := clamp(elapsed_seconds / PANEL_RESIZE_SECONDS, 0, 1)
+
+	start := state.resize_from
+	wanted := state.resize_to
+	next := [2]f32 {
+		start.x + (wanted.x - start.x) * f32(share),
+		start.y + (wanted.y - start.y) * f32(share),
+	}
+
+	is_arrived := share >= 1
+	size := wanted if is_arrived else next
+	app.resize_window(app.MAIN_WINDOW, size)
+
+	// The window keeps its right edge under the item's right edge, so it grows and shrinks in place.
 	if origin, ok := to_panel_origin(); ok do app.place_window(app.MAIN_WINDOW, origin)
+
+	if is_arrived do state.resize_to = {}
+
+	ui.request_frame_after(16 * time.Millisecond)
 }
 
 to_panel_config :: proc() -> app.Config {
@@ -227,7 +277,8 @@ to_panel_config :: proc() -> app.Config {
 	return {
 		title = "goui",
 		size = {width, height},
-		min_size = {width, height},
+		// The window resizes between the two forms, so the smaller form is the floor it never dips under.
+		min_size = {PANEL_NARROW_WIDTH_PT, PANEL_NARROW_HEIGHT_PT},
 		kind = .Panel,
 		is_blurred = true,
 	}

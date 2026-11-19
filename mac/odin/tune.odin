@@ -23,15 +23,14 @@ build_tune_tab :: proc() {
 		build_layer_table(role)
 	}
 
-	if ui.col("chosen_holder", {width = ui.fill(), padding = {6, 0, 6, 0}}) {
-		build_chosen_band_box()
-	}
-
-	// The chosen band's box sits under the table, so the scroll moves to it and settles there.
+	// The chosen band's editor sits under its row, so the scroll moves enough to keep the pair in view.
 	if state.is_chosen_box_due {
-		parent := ui.current_parent()
-		fmt.printfln("due: parent id %s scroll %f", parent.id, parent.scroll)
-		ui.set_scroll(parent, ui.SCROLL_END)
+		scroller := ui.current_parent()
+		editor_height_pt := 180.0
+		row_step_pt := 52.0
+		rows_above := f32(state.chosen_band.index) * f32(row_step_pt)
+		wanted := max(0, rows_above + 120 + f32(editor_height_pt) - scroller.size.y)
+		ui.set_scroll(scroller, wanted)
 		state.is_chosen_box_due = false
 	}
 }
@@ -116,6 +115,12 @@ build_layer_table :: proc(role: Layer_Role) {
 	if ui.col(fmt.tprintf("bands_%d", int(role)), {width = ui.fill(), gap = 0, padding = {6, 0, 6, 0}}) {
 		for index in 0 ..< len(slot.layer.bands) {
 			build_band_row(role, index, &slot.layer.bands[index])
+
+			// The editor follows the row it edits, so it never drifts away down the list.
+			is_chosen_here := state.has_chosen_band && state.chosen_band == Band_Ref{role = role, index = index}
+			if is_chosen_here {
+				build_chosen_band_box()
+			}
 		}
 	}
 }
@@ -130,6 +135,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			width = ui.fill(),
 			height = ui.points(TUNE_ROW_HEIGHT_PT),
 			pointer = .Click,
+			align = .Center,
 			padding = {6, 0, 6, 0},
 			bg = {1, 1, 1, 0.10} if is_chosen else {},
 			corner_radius = 4,
@@ -197,7 +203,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 				q_text,
 			)
 
-			switch_column := ui.box("", {width = ui.points(BAND_SWITCH_WIDTH_PT), height = ui.fill(), align = .Center})
+			switch_column := ui.box("", {width = ui.points(BAND_SWITCH_WIDTH_PT), align = .Center})
 			if ui.scope(switch_column) {
 				on := kit.toggle(
 					fmt.tprintf("band_on_%d_%d", int(role), index),

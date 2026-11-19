@@ -6,8 +6,9 @@ import "engine"
 
 SPECTRUM_SIZE :: 4096
 SPECTRUM_BAR_COUNT :: 128
-// Below this the bars stay empty, so a quiet room does not look half full.
-SPECTRUM_FLOOR_DB :: -55.0
+// Below this the bars stay empty. A high floor lifts quiet music off the baseline, so the
+// spectrum reads plainly at a glance, even though a silent room then shows a little noise.
+SPECTRUM_FLOOR_DB :: -40.0
 // A full-scale sine reads this at its peak bin after the Hann window.
 SPECTRUM_FULL_SCALE :: f32(SPECTRUM_SIZE) / 8
 TWO_PI_F32 :: f32(6.283185307179586)

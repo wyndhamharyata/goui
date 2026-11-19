@@ -26,6 +26,8 @@ RESTART_SETTLE_SECONDS :: 0.3
 FADE_WAIT_SECONDS :: 0.005
 // Below this the tap is quiet, at about -80 dBFS.
 IDLE_PEAK_LINEAR :: f32(1e-4)
+// The level is read at about 20 Hz, so a meter never drains between the frame's builds.
+METER_READ_SECONDS :: 0.05
 
 Engine :: struct {
 	status:     Status,
@@ -60,6 +62,8 @@ Engine :: struct {
 	last_meter_at:       time.Tick,
 	last_callback_count: u64,
 	callbacks_per_second: f64,
+	level_read_at:       time.Tick,
+	level_read_db:       f64,
 
 	// A sound change that came while a fade still ran waits here.
 	is_sound_pending: b32,
@@ -280,6 +284,8 @@ take_build_result :: proc(engine: ^Engine) {
 	engine.last_meter_at = engine.running_since
 	engine.last_callback_count = 0
 	engine.callbacks_per_second = 0
+	engine.level_read_at = {}
+	engine.level_read_db = -60
 	add_listeners(engine, path)
 	send_sound(engine)
 
@@ -362,13 +368,18 @@ retry_pending_sound :: proc(engine: ^Engine) {
 	send_sound(engine)
 }
 
-// The output peak in dBFS, for the level bar.
+// The output peak in dBFS, for the level bar. A frame that builds twice, as one with mouse
+// events does, must not empty the peak on its second read, so the reading is kept for a while.
 read_level_db :: proc(engine: ^Engine) -> (level_db: f64, ok: bool) {
 	if engine.path == nil do return 0, false
 
+	now := time.tick_now()
+	if time.duration_seconds(time.tick_diff(engine.level_read_at, now)) < METER_READ_SECONDS {
+		return engine.level_read_db, true
+	}
+
 	meters := render_read_meters(engine.path.render)
 
-	now := time.tick_now()
 	elapsed_seconds := time.duration_seconds(time.tick_diff(engine.last_meter_at, now))
 	if elapsed_seconds > 0 {
 		callbacks := meters.callback_count - engine.last_callback_count
@@ -378,9 +389,12 @@ read_level_db :: proc(engine: ^Engine) -> (level_db: f64, ok: bool) {
 	engine.last_callback_count = meters.callback_count
 
 	peak := f64(meters.output_peak_linear)
-	if peak <= 0.000001 do return -60, true
+	level_db = -60 if peak <= 0.000001 else 20 * math.log10(peak)
 
-	return 20 * math.log10(peak), true
+	engine.level_read_db = level_db
+	engine.level_read_at = now
+
+	return level_db, true
 }
 
 // Copies the last frames the engine played, mixed to mono, for the spectrum.
