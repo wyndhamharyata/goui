@@ -27,7 +27,7 @@ Db_Slider_Paint :: struct {
 }
 
 build_listen_tab :: proc() {
-	if ui.col("listen_sections", {width = ui.fill(), gap = 10}) {
+	if ui.col("listen_sections", {width = ui.fill(), gap = 12}) {
 		build_listen_set_row()
 
 		kit.divider()
@@ -96,7 +96,7 @@ build_sliders :: proc() {
 	played := list_played_bands(&config)
 	if config.auto_preamp do config.preamp_db = f32(engine.auto_preamp_db(played))
 
-	if ui.col("sliders", {width = ui.fill(), gap = 6, padding = {0, 0, 0, 0}}) {
+	if ui.col("sliders", {width = ui.fill(), gap = 8, padding = {0, 0, 0, 0}}) {
 		track := build_db_slider("bass", &config.sliders.bass_db, "Bass", SLIDER_RANGE_DB)
 		if track.is_changed do mark_playback_changed()
 		track = build_db_slider("vocals", &config.sliders.vocals_db, "Vocals", SLIDER_RANGE_DB)
@@ -133,9 +133,10 @@ build_preamp :: proc() {
 			config.auto_preamp = false
 			mark_playback_changed()
 		}
-		build_db_value(config.preamp_db)
+		// Auto ends where the three tone tracks end, so the values keep one right edge.
 		auto := kit.toggle_chip("auto_preamp", &config.auto_preamp, "Auto")
 		if auto.is_changed do mark_playback_changed()
+		build_db_value(config.preamp_db)
 	}
 }
 

@@ -38,7 +38,7 @@ build_panel :: proc() {
 			build_plot()
 		}
 
-		if state.is_wide {
+		if is_wide_layout() {
 			kit.divider()
 			build_wide_columns()
 		} else {
@@ -153,8 +153,17 @@ build_zoom_row :: proc() {
 	}
 }
 
+// The three columns need the room; while the window walks to it, the one pane holds.
+is_wide_layout :: proc() -> bool {
+	return ui.window_size().x >= PANEL_WIDE_WIDTH_PT - 1
+}
+
+// The plot grows with the window, so the columns appear at the height they keep.
 to_plot_height :: proc() -> f32 {
-	return PLOT_HEIGHT_WIDE_PT if state.is_wide else PLOT_HEIGHT_NARROW_PT
+	width := ui.window_size().x
+	share := clamp((width - PANEL_NARROW_WIDTH_PT) / (PANEL_WIDE_WIDTH_PT - PANEL_NARROW_WIDTH_PT), 0, 1)
+
+	return PLOT_HEIGHT_NARROW_PT + (PLOT_HEIGHT_WIDE_PT - PLOT_HEIGHT_NARROW_PT) * share
 }
 
 build_tab_content :: proc() {

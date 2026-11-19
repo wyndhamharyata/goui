@@ -10,16 +10,16 @@ import "thor/platform"
 import "thor/ui"
 
 TUNE_ROW_HEIGHT_PT :: 26.0
-BAND_NUMBER_WIDTH_PT :: 20.0
+BAND_NUMBER_WIDTH_PT :: 26.0
 BAND_HZ_WIDTH_PT :: 48.0
 BAND_DB_WIDTH_PT :: 44.0
 BAND_Q_WIDTH_PT :: 36.0
-BAND_SWITCH_WIDTH_PT :: 36.0
+BAND_SWITCH_WIDTH_PT :: 22.0
 
 build_tune_tab :: proc() {
 	build_band_table_head()
 
-	if ui.col("tune_layers", {width = ui.fill(), gap = 10, padding = {0, 4, 0, 4}}) {
+	if ui.col("tune_layers", {width = ui.fill(), gap = 12, padding = {0, 0, 0, 0}}) {
 		for role in LAYER_ROLES {
 			build_layer_table(role)
 		}
@@ -39,8 +39,8 @@ build_tune_tab :: proc() {
 
 // One head for the whole table, as the design draws: Band, Hz, dB, Q.
 build_band_table_head :: proc() {
-	// 16 pt meets the layer wash's 8 and the row's 6, so each head lines up with its column.
-	if ui.row("band_table_head", {width = ui.fill(), height = ui.points(22), align = .Center, gap = 8, padding = {16, 4, 16, 4}}) {
+	// 14 pt meets the layer wash's 8 and the row's 6, so each head lines up with its column.
+	if ui.row("band_table_head", {width = ui.fill(), height = ui.points(22), align = .Center, gap = 8, padding = {14, 4, 14, 4}}) {
 		head_color := kit.with_opacity(kit.colors.base_content, 0.6)
 		kit.text("Band", head_color, font_size = 11, width = ui.fill())
 		kit.text("Hz", head_color, font_size = 11, width = ui.points(BAND_HZ_WIDTH_PT), align = .End)
@@ -102,7 +102,7 @@ build_layer_table :: proc(role: Layer_Role) {
 	) {
 		if ui.row(
 			fmt.tprintf("layer_row_%d", int(role)),
-			{width = ui.fill(), height = ui.points(30), align = .Center, gap = 8, padding = {2, 0, 2, 0}},
+			{width = ui.fill(), height = ui.points(30), align = .Center, gap = 8, padding = {6, 0, 6, 0}},
 		) {
 			on := kit.toggle(fmt.tprintf("layer_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
 			if on.is_changed do mark_sound_dirty()
@@ -129,7 +129,7 @@ build_layer_table :: proc(role: Layer_Role) {
 			build_layer_menu(role)
 		}
 
-		if ui.col(fmt.tprintf("bands_%d", int(role)), {width = ui.fill(), gap = 0, padding = {2, 0, 2, 0}}) {
+		if ui.col(fmt.tprintf("bands_%d", int(role)), {width = ui.fill(), gap = 0, padding = {0, 0, 0, 0}}) {
 			for index in 0 ..< len(slot.layer.bands) {
 				build_band_row(role, index, &slot.layer.bands[index])
 
@@ -174,6 +174,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 					width = ui.points(BAND_NUMBER_WIDTH_PT),
 					font_family = .Mono,
 					font_size = 11,
+					text_align = .Center,
 					text_color = band_type_color(band.type),
 				},
 				fmt.tprintf("%d", global_band_number(role, index)),
@@ -221,21 +222,25 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 				q_text,
 			)
 
-			switch_column := ui.box("", {width = ui.points(BAND_SWITCH_WIDTH_PT), align = .Center})
+			switch_column := ui.box("", {width = ui.points(BAND_SWITCH_WIDTH_PT), justify = .Center})
 			if ui.scope(switch_column) {
-				// A dot reads as part of the row, where a switch in every row reads as a control bolted on.
-				dot := ui.box(
+				// A small switch, the same shape as the layer's, so a band's on state needs no reading.
+				track := ui.box(
 					fmt.tprintf("band_on_%d_%d", int(role), index),
 					{
-						width = ui.points(18),
-						height = ui.points(18),
-						corner_radius = 9,
-						border_width = 1,
-						border_color = kit.with_opacity(kit.colors.base_content, 0.4),
-						bg = kit.with_opacity(kit.colors.base_content, 0.85) if band.on else {},
+						width = ui.points(BAND_SWITCH_WIDTH_PT - 4),
+						height = ui.points(13),
+						corner_radius = 6.5,
+						padding = {1, 1, 1, 1},
+						justify = .End if band.on else .Start,
+						align = .Center,
+						bg = kit.colors.primary if band.on else kit.with_opacity(kit.colors.base_content, 0.25),
 					},
 				)
-				on := kit.as_toggle(dot, &band.on, "On")
+				if ui.scope(track) {
+					ui.box("", {width = ui.points(11), height = ui.points(11), corner_radius = 5.5, bg = {1, 1, 1, 1}})
+				}
+				on := kit.as_toggle(track, &band.on, "On")
 				if on.is_changed do mark_sound_dirty()
 			}
 		}

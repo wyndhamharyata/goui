@@ -225,7 +225,7 @@ toggle_panel :: proc() {
 
 show_panel :: proc() {
 	app.open_window(app.MAIN_WINDOW, to_panel_config(), frame)
-	if origin, ok := to_panel_origin(); ok do app.place_window(app.MAIN_WINDOW, origin)
+	if origin, ok := to_panel_origin(to_panel_config().size.x); ok do app.place_window(app.MAIN_WINDOW, origin)
 	state.is_panel_open = true
 }
 
@@ -263,7 +263,7 @@ tick_panel_resize :: proc() {
 	app.resize_window(app.MAIN_WINDOW, size)
 
 	// The window keeps its right edge under the item's right edge, so it grows and shrinks in place.
-	if origin, ok := to_panel_origin(); ok do app.place_window(app.MAIN_WINDOW, origin)
+	if origin, ok := to_panel_origin(size.x); ok do app.place_window(app.MAIN_WINDOW, origin)
 
 	if is_arrived do state.resize_to = {}
 
@@ -290,13 +290,13 @@ to_panel_width :: proc(is_wide: bool) -> f32 {
 
 // The panel's top left: its right edge under the item's, its top edge under the menu bar.
 // The rect holds x, y, width and height.
-to_panel_origin :: proc() -> ([2]f32, bool) {
+to_panel_origin :: proc(panel_width: f32) -> ([2]f32, bool) {
 	item, ok := platform.status_item_rect()
 	if !ok do return {}, false
 	item_x, item_y, item_width, item_height := item[0], item[1], item[2], item[3]
 
 	return {
-			item_x + item_width - to_panel_width(state.is_wide),
+			item_x + item_width - panel_width,
 			item_y + item_height + PANEL_GAP_PT,
 		},
 		true

@@ -404,7 +404,7 @@ take_library_action :: proc() {
 build_library_tab :: proc() {
 	take_library_action()
 
-	if ui.col("library", {width = ui.fill(), gap = 8}) {
+	if ui.col("library", {width = ui.fill(), gap = 12}) {
 		build_library_pages()
 
 		switch library.page {
@@ -446,7 +446,7 @@ build_presets_page :: proc(role: Layer_Role) {
 
 	kit.divider()
 
-	if ui.row("preset_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {2, 0, 2, 0}}) {
+	if ui.row("preset_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {12, 0, 12, 0}}) {
 		slot := &config.layers[int(role)]
 		layer_name := "No sound yet"
 		if slot.has_layer do layer_name = slot.layer.name
@@ -628,7 +628,7 @@ build_preset_row :: proc(role: Layer_Role, index: int) {
 build_sets_page :: proc() {
 	kit.divider()
 
-	if ui.row("set_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {2, 0, 2, 0}}) {
+	if ui.row("set_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {12, 0, 12, 0}}) {
 		kit.text("", width = ui.fill())
 		save := kit.button("save_set", "Save as Set", size = .Small)
 		if save.is_activated {
