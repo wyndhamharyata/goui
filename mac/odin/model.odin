@@ -16,9 +16,17 @@ EMPTY_LAYER_NAMES := [3]string{"Flat", "No ear tuning", "No taste"}
 BAND_TYPES := [8]engine.Band_Type{.Peak, .Low_Shelf, .High_Shelf, .Low_Pass, .High_Pass, .Band_Pass, .Notch, .All_Pass}
 BAND_TYPE_LABELS := [8]string{"Peak", "Low shelf", "High shelf", "Low pass", "High pass", "Band pass", "Notch", "All pass"}
 
-// Web Audio reads the Q of a low pass or a high pass in dB, so the panel shows and stores it that way.
+// Web Audio reads the Q of a low pass or a high pass in dB, so the engine converts it when it plays.
 band_reads_q_in_db :: proc(kind: engine.Band_Type) -> bool {
 	return kind == .Low_Pass || kind == .High_Pass
+}
+
+band_has_gain :: proc(kind: engine.Band_Type) -> bool {
+	return kind == .Peak || kind == .Low_Shelf || kind == .High_Shelf
+}
+
+band_has_q :: proc(kind: engine.Band_Type) -> bool {
+	return kind == .Peak || kind == .Low_Pass || kind == .High_Pass || kind == .Band_Pass || kind == .Notch || kind == .All_Pass
 }
 
 Band :: struct {
@@ -70,6 +78,8 @@ SLIDER_MIN_DB :: -24.0
 SLIDER_MAX_DB :: 24.0
 BAND_Q_MIN :: 0.1
 BAND_Q_MAX :: 24.0
+BAND_GAIN_MIN_DB :: -20.0
+BAND_GAIN_MAX_DB :: 20.0
 BAND_FREQUENCY_MIN_HZ :: 20.0
 BAND_FREQUENCY_MAX_HZ :: 20_000.0
 

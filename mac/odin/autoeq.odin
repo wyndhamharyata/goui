@@ -380,7 +380,7 @@ parse_autoeq_text :: proc(text: string) -> (bands: [dynamic]Band, preamp_db: f32
 				on = strings.to_upper(trimmed[2]) == "ON",
 				type = kind,
 				frequency_hz = clamp(frequency, BAND_FREQUENCY_MIN_HZ, BAND_FREQUENCY_MAX_HZ),
-				gain_db = clamp(gain, -24, 24),
+				gain_db = clamp(gain, BAND_GAIN_MIN_DB, BAND_GAIN_MAX_DB),
 				q = clamp(q, BAND_Q_MIN, BAND_Q_MAX),
 			},
 		)

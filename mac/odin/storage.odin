@@ -327,7 +327,7 @@ to_bands :: proc(stored: []Stored_Band) -> [dynamic]Band {
 				on = entry.on,
 				type = kind,
 				frequency_hz = clamp(frequency_hz, BAND_FREQUENCY_MIN_HZ, BAND_FREQUENCY_MAX_HZ),
-				gain_db = clamp(entry.gain_db, -24, 24),
+				gain_db = clamp(entry.gain_db, BAND_GAIN_MIN_DB, BAND_GAIN_MAX_DB),
 				q = clamp(q, BAND_Q_MIN, BAND_Q_MAX),
 			},
 		)

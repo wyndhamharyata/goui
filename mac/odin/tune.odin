@@ -27,6 +27,9 @@ build_tune_tab :: proc() {
 	}
 }
 
+// A semitone, the step the frequency field takes: 2 ** (1 / 12).
+SEMITONE_RATIO :: 1.0594630943592953
+
 // The plot numbers every band across the layers, so the table does the same.
 global_band_number :: proc(role: Layer_Role, index: int) -> int {
 	number := index + 1
@@ -140,6 +143,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 				},
 				fmt.tprintf("%.0f", band.frequency_hz),
 			)
+			gain_text := fmt.tprintf("%+.1f", band.gain_db) if band_has_gain(band.type) else ""
 			ui.box(
 				"",
 				{
@@ -148,8 +152,9 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 					font_size = 12,
 					text_align = .End,
 				},
-				fmt.tprintf("%+.1f", band.gain_db),
+				gain_text,
 			)
+			q_text := fmt.tprintf("%.2f", band.q) if band_has_q(band.type) else ""
 			ui.box(
 				"",
 				{
@@ -158,7 +163,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 					font_size = 12,
 					text_align = .End,
 				},
-				fmt.tprintf("%.2f", band.q),
+				q_text,
 			)
 
 			on := kit.toggle(
@@ -344,24 +349,28 @@ build_chosen_band_box :: proc() {
 			band, found := find_band(&config, state.chosen_band)
 			if !found do return
 			band.frequency_hz = clamp(
-				band.frequency_hz * (1.05 if direction > 0 else 1 / 1.05),
+				band.frequency_hz * (SEMITONE_RATIO if direction > 0 else 1 / SEMITONE_RATIO),
 				BAND_FREQUENCY_MIN_HZ,
 				BAND_FREQUENCY_MAX_HZ,
 			)
 			mark_sound_dirty()
 		})
-		build_stepper_row("gain", "dB", fmt.tprintf("%+.1f", band.gain_db), proc(direction: int) {
-			band, found := find_band(&config, state.chosen_band)
-			if !found do return
-			band.gain_db = clamp(band.gain_db + 0.1 * f64(direction), -24, 24)
-			mark_sound_dirty()
-		})
-		build_stepper_row("q", "Q", fmt.tprintf("%.2f", band.q), proc(direction: int) {
-			band, found := find_band(&config, state.chosen_band)
-			if !found do return
-			band.q = clamp(band.q * (1.1 if direction > 0 else 1 / 1.1), BAND_Q_MIN, BAND_Q_MAX)
-			mark_sound_dirty()
-		})
+		if band_has_gain(band.type) {
+			build_stepper_row("gain", "dB", fmt.tprintf("%+.1f", band.gain_db), proc(direction: int) {
+				band, found := find_band(&config, state.chosen_band)
+				if !found do return
+				band.gain_db = clamp(band.gain_db + 0.5 * f64(direction), BAND_GAIN_MIN_DB, BAND_GAIN_MAX_DB)
+				mark_sound_dirty()
+			})
+		}
+		if band_has_q(band.type) {
+			build_stepper_row("q", "Q", fmt.tprintf("%.2f", band.q), proc(direction: int) {
+				band, found := find_band(&config, state.chosen_band)
+				if !found do return
+				band.q = clamp(band.q * (1.12 if direction > 0 else 1 / 1.12), BAND_Q_MIN, BAND_Q_MAX)
+				mark_sound_dirty()
+			})
+		}
 	}
 }
 
