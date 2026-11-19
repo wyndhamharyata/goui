@@ -123,16 +123,12 @@ the step that needs it comes. A piece moves into the `thor/` repo only when a se
 The clipboard and the monospaced font already exist in thor. `platform.read_clipboard` and
 `font_family = .Mono` cover the layer menu and the readouts.
 
-## Two apps at once
+## One app
 
-Both apps tap the system audio, and both want the one menu bar slot. Two taps play the EQ twice.
-So while the slices are built:
-
-- This app is named `goui` and runs by hand from its build folder, `odin build . && ./goui`.
-- No launchd agent, no installer, no update checks, no `goui set` until the switch step.
-- To run it, the installed app quits first. `goui stop` stops its agent. The installed app comes
-  back with `goui start` when the check ends.
-- Run one of the two apps at a time.
+This app is the only goui now. Its LaunchAgent owns the tap and the menu bar item.
+`mac/odin/install.sh` builds the bundle, installs it to `~/Applications` and starts it. The Swift
+app, its web files and its C render are deleted. A second tap would play the EQ twice, so the
+workbench binary is stopped while the installed app runs.
 
 ## The panel design
 
@@ -322,7 +318,7 @@ Each step starts only when it is asked for, and ends with a commit.
 | Option | Why not |
 | --- | --- |
 | A Listen panel and a Tune window | The owner rolled it back. One window is less to deal with, and a sidebar of preset picks broke the Mac pattern for sidebars. `design/mac-proposals.html` holds the full record. |
-| Keeping the render in C | The owner asked why. Odin is at the same level as C, so the callback is Odin. The C stays as the test oracle until the Swift app goes. |
+| Keeping the render in C | The owner asked why. Odin is at the same level as C, so the callback is Odin. The C stayed as the test oracle until the Swift app went, then it went too. |
 | A WKWebView inside the Odin app | It keeps one panel, but it keeps the 50 to 65 MB, the bridge and a panel no test can drive. Odin buys nothing over Swift then. |
 | The Swift engine, with an Odin UI in front | Two processes and a protocol between them. `../PLAN.md` set that design aside, and the reason stands. |
 | Rewriting the render code in Odin | The C is verified against Web Audio to 0.0001 dB. The rewrite buys nothing and risks the audio thread. |
