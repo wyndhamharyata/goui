@@ -97,13 +97,11 @@ place_window :: proc(id: string, top_left: [2]f32) {
 // Takes the size and the place queued since the last frame, before the layout reads the window size.
 _apply_pending_window_frame :: proc(window: ^Window) {
 	if _has_pending_size {
-		platform.set_window_size(window._platform, _pending_size)
-		_has_pending_size = false
-	}
-	if _has_pending_origin {
+		platform.set_window_frame(window._platform, _pending_size, _pending_origin, _has_pending_origin)
+	} else if _has_pending_origin {
 		platform.set_window_origin(window._platform, _pending_origin)
-		_has_pending_origin = false
 	}
+	_has_pending_size, _has_pending_origin = false, false
 }
 
 // Hides the window without closing it. open_window brings it back.

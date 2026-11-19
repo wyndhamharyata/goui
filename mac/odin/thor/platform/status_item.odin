@@ -187,33 +187,33 @@ status_item_rect :: proc() -> (rect: [4]f32, ok: bool) {
 	return {x, y, f32(button.size.width), f32(button.size.height)}, true
 }
 
-// Resizes the window's content and keeps its top edge where it was.
-set_window_size :: proc(window: ^Native_Window, size: [2]f32) {
+// Sets the content size and, when has_origin, the top left in one frame change. Two changes would
+// show the window grown to the right for a moment before it moves left.
+set_window_frame :: proc(window: ^Native_Window, size: [2]f32, top_left: [2]f32, has_origin: bool) {
 	if _headless.is_on {
 		window.size = size
 		return
 	}
 	if window.is_closed do return
 
-	frame := window.ns_window->frame()
-	top := frame.origin.y + frame.size.height
+	old := window.ns_window->frame()
+	content := NS.Rect{old.origin, NS.Size{NS.Float(size.x), NS.Float(size.y)}}
+	frame := objc_send(NS.Rect, window.ns_window, "frameRectForContentRect:", content)
+	top := old.origin.y + old.size.height
+	left := old.origin.x
 
+	if has_origin && _status.button != nil {
+		screen := objc_send(^NS.Screen, objc_send(^NS.Window, _status.button, "window"), "screen")
+		if screen == nil do screen = NS.Screen.mainScreen()
+		screen_frame := screen->frame()
+		left = NS.Float(top_left.x)
+		top = screen_frame.origin.y + screen_frame.size.height - NS.Float(top_left.y)
+	}
+
+	frame.origin = NS.Point{left, top - frame.size.height}
 	objc_send(nil, window.ns_window, "setContentMinSize:", NS.Size{0, 0})
-	objc_send(nil, window.ns_window, "setContentSize:", NS.Size{NS.Float(size.x), NS.Float(size.y)})
-	objc_send(
-		nil,
-		window.ns_window,
-		"setContentMinSize:",
-		NS.Size{NS.Float(size.x), NS.Float(size.y)},
-	)
-
-	resized := window.ns_window->frame()
-	objc_send(
-		nil,
-		window.ns_window,
-		"setFrameOrigin:",
-		NS.Point{resized.origin.x, top - resized.size.height},
-	)
+	objc_send(nil, window.ns_window, "setFrame:display:", frame, NS.BOOL(true))
+	objc_send(nil, window.ns_window, "setContentMinSize:", content.size)
 }
 
 // Moves the window so its top left is at this point, in points from the top left of the screen
