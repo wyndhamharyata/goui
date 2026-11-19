@@ -187,6 +187,35 @@ status_item_rect :: proc() -> (rect: [4]f32, ok: bool) {
 	return {x, y, f32(button.size.width), f32(button.size.height)}, true
 }
 
+// Resizes the window's content and keeps its top edge where it was.
+set_window_size :: proc(window: ^Native_Window, size: [2]f32) {
+	if _headless.is_on {
+		window.size = size
+		return
+	}
+	if window.is_closed do return
+
+	frame := window.ns_window->frame()
+	top := frame.origin.y + frame.size.height
+
+	objc_send(nil, window.ns_window, "setContentMinSize:", NS.Size{0, 0})
+	objc_send(nil, window.ns_window, "setContentSize:", NS.Size{NS.Float(size.x), NS.Float(size.y)})
+	objc_send(
+		nil,
+		window.ns_window,
+		"setContentMinSize:",
+		NS.Size{NS.Float(size.x), NS.Float(size.y)},
+	)
+
+	resized := window.ns_window->frame()
+	objc_send(
+		nil,
+		window.ns_window,
+		"setFrameOrigin:",
+		NS.Point{resized.origin.x, top - resized.size.height},
+	)
+}
+
 // Moves the window so its top left is at this point, in points from the top left of the screen
 // the item is on. With no item it does nothing.
 set_window_origin :: proc(window: ^Native_Window, top_left: [2]f32) {

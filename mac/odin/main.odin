@@ -202,10 +202,9 @@ show_panel :: proc() {
 	state.is_panel_open = true
 }
 
-// shortcut: thor cannot set an open window's width, so Wide closes the panel and opens it again.
 rebuild_panel :: proc() {
-	app.close_window(app.MAIN_WINDOW)
-	show_panel()
+	app.resize_window(app.MAIN_WINDOW, to_panel_config().size)
+	if origin, ok := to_panel_origin(); ok do app.place_window(app.MAIN_WINDOW, origin)
 }
 
 to_panel_config :: proc() -> app.Config {

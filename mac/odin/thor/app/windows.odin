@@ -77,6 +77,11 @@ set_menu_items :: proc(items: []platform.Menu_Item) {
 	platform._set_app_menu_items(items)
 }
 
+// Resizes the window's content. The window's top left stays where it was.
+resize_window :: proc(id: string, size: [2]f32) {
+	if window := _find_window(id); window != nil do platform.set_window_size(window._platform, size)
+}
+
 // Moves the window so its top left is at this screen point, in points from the top left of the
 // screen the menu bar item is on. With no item it does nothing.
 place_window :: proc(id: string, top_left: [2]f32) {
