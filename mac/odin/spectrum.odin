@@ -6,15 +6,17 @@ import "engine"
 
 SPECTRUM_SIZE :: 4096
 SPECTRUM_BAR_COUNT :: 128
-// Below this the bars stay empty. A high floor lifts quiet music off the baseline, so the
-// spectrum reads plainly at a glance, even though a silent room then shows a little noise.
-SPECTRUM_FLOOR_DB :: -40.0
-// A full-scale sine reads this at its peak bin after the Hann window.
-SPECTRUM_FULL_SCALE :: f32(SPECTRUM_SIZE) / 8
+// Below this the bars stay empty. The floor matches the extension's -100 dB, so the bars read as they do there.
+SPECTRUM_FLOOR_DB :: -96.0
+// A full-scale sine reads 0 dB at its peak bin after the Hann window.
+SPECTRUM_FULL_SCALE :: f32(SPECTRUM_SIZE) / 4
+// Each frame moves this share of the way to the new reading, so the bars glide.
+SPECTRUM_BLEND :: 0.12
 TWO_PI_F32 :: f32(6.283185307179586)
 
 Spectrum :: struct {
 	bars:      [SPECTRUM_BAR_COUNT]f32,
+	targets:   [SPECTRUM_BAR_COUNT]f32,
 	samples:   [SPECTRUM_SIZE]f32,
 	real:      [SPECTRUM_SIZE]f32,
 	imaginary: [SPECTRUM_SIZE]f32,
@@ -36,7 +38,12 @@ build_spectrum_bars :: proc() {
 		return
 	}
 
-	to_spectrum_bars(spectrum.samples[:], spectrum.bars[:])
+	to_spectrum_bars(spectrum.samples[:], spectrum.targets[:])
+
+	for bar in 0 ..< SPECTRUM_BAR_COUNT {
+		spectrum.bars[bar] += (spectrum.targets[bar] - spectrum.bars[bar]) * SPECTRUM_BLEND
+	}
+
 	spectrum.is_updated = true
 }
 

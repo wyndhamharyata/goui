@@ -19,8 +19,10 @@ BAND_SWITCH_WIDTH_PT :: 36.0
 build_tune_tab :: proc() {
 	build_band_table_head()
 
-	for role in LAYER_ROLES {
-		build_layer_table(role)
+	if ui.col("tune_layers", {width = ui.fill(), gap = 10, padding = {0, 4, 0, 4}}) {
+		for role in LAYER_ROLES {
+			build_layer_table(role)
+		}
 	}
 
 	// The chosen band's editor sits under its row, so the scroll moves enough to keep the pair in view.
@@ -85,18 +87,16 @@ build_layer_table :: proc(role: Layer_Role) {
 		return
 	}
 
-	// A layer reads as its own group: a line before it, and colour down its left edge.
-	kit.divider()
+	// A layer reads as its own group: a wash of its own colour, no card.
 	layer_tint := LAYER_TINTS[int(role)]
 	if ui.col(
 		fmt.tprintf("layer_group_%d", int(role)),
 		{
 			width = ui.fill(),
 			gap = 2,
-			padding = {12, 10, 12, 10},
-			border_color = layer_tint,
-			border_width = 2,
-			corner_radius = 4,
+			padding = {8, 6, 8, 6},
+			bg = kit.with_opacity(layer_tint, 0.07),
+			corner_radius = 6,
 		},
 	) {
 		if ui.row(

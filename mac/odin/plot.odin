@@ -12,6 +12,8 @@ PLOT_LABEL_GUTTER_PT :: 22.0
 PLOT_MIN_DB :: -15.0
 PLOT_MAX_DB :: 15.0
 PLOT_CURVE_POINT_COUNT :: 1536
+// The spectrum fill, as --spectrum holds it in the extension's stylesheet.
+PLOT_SPECTRUM_TINT :: [4]f32{160.0 / 255.0, 170.0 / 255.0, 200.0 / 255.0, 1.0}
 PLOT_CURVE_THICKNESS_PT :: 2.0
 PLOT_CURVE_HALO_THICKNESS_PT :: 3.5
 PLOT_POINT_RADIUS_PT :: 9.0
@@ -269,7 +271,7 @@ plot_box_size :: proc() -> [2]f32 {
 draw_spectrum :: proc(rect_px, clip_px: [4]f32, opacity: f32) {
 	if !spectrum.is_updated do return
 
-	bar_color := kit.with_opacity(kit.colors.base_content, 0.16 * opacity)
+	bar_color := kit.with_opacity(PLOT_SPECTRUM_TINT, 0.18 * opacity)
 	bar_count := len(spectrum.bars)
 	width := (rect_px.z - rect_px.x) / f32(bar_count)
 

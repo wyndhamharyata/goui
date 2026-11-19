@@ -7,12 +7,13 @@ import "thor/kit"
 import "thor/render"
 import "thor/ui"
 
-SLIDER_LABEL_WIDTH_PT :: 64.0
+SLIDER_LABEL_WIDTH_PT :: 78.0
 SLIDER_VALUE_WIDTH_PT :: 62.0
 SLIDER_ROW_HEIGHT_PT :: 26.0
 SLIDER_HEIGHT_PT :: 20.0
 SLIDER_KNOB_PT :: 16.0
 SLIDER_TRACK_HEIGHT_PT :: 4.0
+SLIDER_ZERO_TICK_PT :: 10.0
 SLIDER_RANGE_DB :: [2]f32{-24, 24}
 PREAMP_RANGE_DB :: [2]f32{-24, 12}
 
@@ -26,19 +27,21 @@ Db_Slider_Paint :: struct {
 }
 
 build_listen_tab :: proc() {
-	build_listen_set_row()
+	if ui.col("listen_sections", {width = ui.fill(), gap = 10}) {
+		build_listen_set_row()
 
-	kit.divider()
+		kit.divider()
 
-	if ui.col("layer_chain", {width = ui.fill(), gap = 8, padding = {4, 0, 0, 0}}) {
-		for role in LAYER_ROLES {
-			build_layer_chain_row(role)
+		if ui.col("layer_chain", {width = ui.fill(), gap = 8}) {
+			for role in LAYER_ROLES {
+				build_layer_chain_row(role)
+			}
 		}
+
+		kit.divider()
+
+		build_sliders()
 	}
-
-	kit.divider()
-
-	build_sliders()
 }
 
 build_layer_chain_row :: proc(role: Layer_Role) {
@@ -65,10 +68,9 @@ build_layer_chain_row :: proc(role: Layer_Role) {
 
 	if ui.row(
 		fmt.tprintf("chain_%d", int(role)),
-		{width = ui.fill(), height = ui.points(26), align = .Center, gap = 8, padding = {0, 0, 0, 0}},
+		{width = ui.fill(), height = ui.points(26), align = .Center, gap = 10, padding = {0, 0, 0, 0}},
 	) {
-		on := kit.toggle(fmt.tprintf("chain_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
-		if on.is_changed do mark_sound_dirty()
+		kit.text(label, width = ui.points(SLIDER_LABEL_WIDTH_PT), weight = .Medium)
 
 		// The first option is the layer's own sound, so an unsaved layer still shows its name.
 		selected := ""
@@ -83,6 +85,9 @@ build_layer_chain_row :: proc(role: Layer_Role) {
 		picker := kit.select(fmt.tprintf("chain_preset_%d", int(role)), &selected, options[:], size = .Small, width = ui.fill())
 		picker.box.label = fmt.tprintf("%s preset", label)
 		if picker.is_changed && selected != "" do apply_preset(role, selected)
+
+		on := kit.toggle(fmt.tprintf("chain_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
+		if on.is_changed do mark_sound_dirty()
 	}
 }
 
@@ -91,7 +96,7 @@ build_sliders :: proc() {
 	played := list_played_bands(&config)
 	if config.auto_preamp do config.preamp_db = f32(engine.auto_preamp_db(played))
 
-	if ui.col("sliders", {width = ui.fill(), gap = 6, padding = {4, 0, 4, 0}}) {
+	if ui.col("sliders", {width = ui.fill(), gap = 6, padding = {0, 0, 0, 0}}) {
 		track := build_db_slider("bass", &config.sliders.bass_db, "Bass", SLIDER_RANGE_DB)
 		if track.is_changed do mark_playback_changed()
 		track = build_db_slider("vocals", &config.sliders.vocals_db, "Vocals", SLIDER_RANGE_DB)
@@ -205,6 +210,23 @@ draw_db_slider :: proc(box: ^ui.Box, rect_px, clip_px: [4]f32, opacity: f32) {
 			rect = filled,
 			color = kit.with_opacity(paint.color, opacity),
 			corner_radius = track_height / 2,
+			clip = clip_px,
+		},
+	)
+
+	// The zero line stays visible past the knob, so a small cut still reads against it.
+	tick_height := ui.to_px(SLIDER_ZERO_TICK_PT)
+	tick_width := ui.to_px(1.5)
+	render.push(
+		{
+			rect = {
+				zero_x - tick_width / 2,
+				middle - tick_height / 2,
+				zero_x + tick_width / 2,
+				middle + tick_height / 2,
+			},
+			color = kit.with_opacity(kit.colors.base_content, 0.55 * opacity),
+			corner_radius = tick_width / 2,
 			clip = clip_px,
 		},
 	)
