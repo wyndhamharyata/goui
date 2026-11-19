@@ -12,6 +12,12 @@ Layer_Role :: enum int {
 LAYER_ROLES := [3]Layer_Role{.Headphone, .Ear, .Taste}
 LAYER_LABELS := [3]string{"Headphone", "My ear", "Taste"}
 EMPTY_LAYER_NAMES := [3]string{"Flat", "No ear tuning", "No taste"}
+// Each layer's own colour, as --layer-headphone and its kin hold in src/base.css.
+LAYER_TINTS := [3][4]f32{
+	{0x9f / 255.0, 0xb0 / 255.0, 0xff / 255.0, 1.0},
+	{0xff / 255.0, 0xd1 / 255.0, 0x66 / 255.0, 1.0},
+	{0xff / 255.0, 0x8f / 255.0, 0xb1 / 255.0, 1.0},
+}
 
 BAND_TYPES := [8]engine.Band_Type{.Peak, .Low_Shelf, .High_Shelf, .Low_Pass, .High_Pass, .Band_Pass, .Notch, .All_Pass}
 BAND_TYPE_LABELS := [8]string{"Peak", "Low shelf", "High shelf", "Low pass", "High pass", "Band pass", "Notch", "All pass"}

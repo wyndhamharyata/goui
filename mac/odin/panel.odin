@@ -165,7 +165,7 @@ build_tab_content :: proc() {
 			width = ui.fill(),
 			height = ui.fill(),
 			flags = {.Scroll, .Clip},
-			padding = {0, 0, 0, 16},
+			padding = {12, 0, 12, 0},
 		},
 	)
 	if ui.scope(content) {
@@ -262,23 +262,26 @@ build_tab_row :: proc() {
 
 build_footer :: proc() {
 	if ui.row("footer", {width = ui.fill(), align = .Center, gap = 8, padding = {12, 8, 12, 12}}) {
+		// A/B and Level match are one feature: the hold that compares, and how it levels.
+		// A short gap keeps them apart from the Wide switch, which is a layout control.
 		ab := kit.button(
 			"ab",
 			"A/B",
 			size = .Small,
-			style = {height = ui.points(24), width = ui.points(170), corner_radius = 12},
+			style = {height = ui.points(24), width = ui.points(90), corner_radius = 12},
 		)
 		if ab.is_held != state.is_comparing {
 			state.is_comparing = ab.is_held
 			state.is_sound_dirty = true
 		}
 
-		ui.box("", {width = ui.fill(), height = ui.points(1)})
 		level_match := kit.toggle_chip("level_match", &state.is_level_matched, "Level match")
 		if level_match.is_changed {
 			state.is_sound_dirty = true
 			mark_storage_dirty()
 		}
+
+		ui.box("", {width = ui.fill(), height = ui.points(1)})
 
 		wide := kit.toggle_chip("wide", &state.is_wide, "Wide")
 		if wide.is_changed {

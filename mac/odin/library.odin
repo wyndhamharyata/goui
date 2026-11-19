@@ -404,7 +404,7 @@ take_library_action :: proc() {
 build_library_tab :: proc() {
 	take_library_action()
 
-	if ui.col("library", {width = ui.fill(), gap = 4}) {
+	if ui.col("library", {width = ui.fill(), gap = 8}) {
 		build_library_pages()
 
 		switch library.page {
@@ -417,7 +417,7 @@ build_library_tab :: proc() {
 }
 
 build_library_pages :: proc() {
-	row := ui.box("library_pages_row", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), padding = {8, 0, 8, 0}})
+	row := ui.box("library_pages_row", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), padding = {0, 0, 0, 0}})
 	if ui.scope(row) {
 		page := library.page
 		options: [4]kit.Option
@@ -444,7 +444,9 @@ build_presets_page :: proc(role: Layer_Role) {
 		}
 	}
 
-	if ui.row("preset_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {12, 2, 12, 2}}) {
+	kit.divider()
+
+	if ui.row("preset_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {2, 0, 2, 0}}) {
 		slot := &config.layers[int(role)]
 		layer_name := "No sound yet"
 		if slot.has_layer do layer_name = slot.layer.name
@@ -453,7 +455,7 @@ build_presets_page :: proc(role: Layer_Role) {
 		build_preset_save_button(role)
 	}
 
-	if ui.col(fmt.tprintf("preset_rows_%d", int(role)), {width = ui.fill(), gap = 0}) {
+	if ui.col(fmt.tprintf("preset_rows_%d", int(role)), {width = ui.fill(), gap = 4, padding = {12, 8, 12, 8}, bg = {1, 1, 1, 0.05}, corner_radius = 8}) {
 		if len(presets.lists[int(role)]) == 0 do build_library_none("Nothing saved yet")
 
 		for index in 0 ..< len(presets.lists[int(role)]) {
@@ -511,7 +513,9 @@ apply_starter :: proc(name: string) {
 }
 
 build_starter_rows :: proc() {
-	if ui.col("starter_rows", {width = ui.fill(), gap = 0}) {
+	kit.text("Starter sounds", color = kit.with_opacity(kit.colors.base_content, 0.7), font_size = 11)
+
+	if ui.col("starter_rows", {width = ui.fill(), gap = 4, padding = {12, 8, 12, 8}, bg = {1, 1, 1, 0.05}, corner_radius = 8}) {
 		for name, index in STARTER_NAMES {
 			id := fmt.tprintf("starter_%d", index)
 			library.row_pick = ""
@@ -622,7 +626,9 @@ build_preset_row :: proc(role: Layer_Role, index: int) {
 }
 
 build_sets_page :: proc() {
-	if ui.row("set_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {12, 2, 12, 2}}) {
+	kit.divider()
+
+	if ui.row("set_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {2, 0, 2, 0}}) {
 		kit.text("", width = ui.fill())
 		save := kit.button("save_set", "Save as Set", size = .Small)
 		if save.is_activated {
@@ -648,7 +654,7 @@ build_sets_page :: proc() {
 
 	if len(sound_sets) == 0 do build_library_none("Nothing saved yet")
 
-	if ui.col("set_rows", {width = ui.fill(), gap = 0}) {
+	if ui.col("set_rows", {width = ui.fill(), gap = 4, padding = {12, 8, 12, 8}, bg = {1, 1, 1, 0.05}, corner_radius = 8}) {
 		for index in 0 ..< len(sound_sets) {
 			build_set_row(index)
 		}
@@ -735,7 +741,7 @@ build_row_menu :: proc(id, row_name: string, action: Library_Action, role: Layer
 }
 
 build_library_none :: proc(text: string) {
-	if ui.row("library_none", {width = ui.fill(), height = ui.points(34), align = .Center, padding = {12, 0, 12, 0}}) {
+	if ui.row("library_none", {width = ui.fill(), height = ui.points(34), align = .Center, padding = {0, 0, 0, 0}}) {
 		kit.text(text, color = kit.with_opacity(kit.colors.base_content, 0.5))
 	}
 }
@@ -745,7 +751,7 @@ build_listen_set_row :: proc() {
 	playing := find_playing_set_name()
 	selected := playing
 
-	if ui.row("listen_set", {width = ui.fill(), height = ui.points(34), align = .Center, gap = 8, padding = {12, 2, 12, 2}}) {
+	if ui.row("listen_set", {width = ui.fill(), height = ui.points(34), align = .Center, gap = 8, padding = {2, 0, 2, 0}}) {
 		options := make([dynamic]kit.Option, 0, context.temp_allocator)
 		if playing == "" do append(&options, kit.Option{id = "", label = "No Set plays now"})
 		for &set in sound_sets do append(&options, kit.Option{id = set.name, label = set.name})

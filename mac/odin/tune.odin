@@ -37,7 +37,7 @@ build_tune_tab :: proc() {
 
 // One head for the whole table, as the design draws: Band, Hz, dB, Q.
 build_band_table_head :: proc() {
-	if ui.row("band_table_head", {width = ui.fill(), height = ui.points(18), align = .Center, gap = 8, padding = {12, 0, 12, 0}}) {
+	if ui.row("band_table_head", {width = ui.fill(), height = ui.points(22), align = .Center, gap = 8}) {
 		head_color := kit.with_opacity(kit.colors.base_content, 0.6)
 		kit.text("Band", head_color, font_size = 11, width = ui.fill())
 		kit.text("Hz", head_color, font_size = 11, width = ui.points(BAND_HZ_WIDTH_PT), align = .End)
@@ -68,7 +68,7 @@ build_layer_table :: proc(role: Layer_Role) {
 	label := LAYER_LABELS[int(role)]
 
 	if !slot.has_layer {
-		if ui.row(fmt.tprintf("add_table_%d", int(role)), {width = ui.fill(), height = ui.points(30), align = .Center, padding = {12, 0, 12, 0}}) {
+		if ui.row(fmt.tprintf("add_table_%d", int(role)), {width = ui.fill(), height = ui.points(30), align = .Center, padding = {0, 4, 0, 4}}) {
 			added := kit.button(
 				fmt.tprintf("add_table_layer_%d", int(role)),
 				fmt.tprintf("Add %s", label),
@@ -85,41 +85,56 @@ build_layer_table :: proc(role: Layer_Role) {
 		return
 	}
 
-	if ui.row(
-		fmt.tprintf("layer_row_%d", int(role)),
-		{width = ui.fill(), height = ui.points(30), align = .Center, gap = 8, padding = {12, 2, 12, 2}},
+	// A layer reads as its own group: a line before it, and colour down its left edge.
+	kit.divider()
+	layer_tint := LAYER_TINTS[int(role)]
+	if ui.col(
+		fmt.tprintf("layer_group_%d", int(role)),
+		{
+			width = ui.fill(),
+			gap = 2,
+			padding = {12, 10, 12, 10},
+			border_color = layer_tint,
+			border_width = 2,
+			corner_radius = 4,
+		},
 	) {
-		on := kit.toggle(fmt.tprintf("layer_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
-		if on.is_changed do mark_sound_dirty()
-		kit.text(slot.layer.name, width = ui.fill(), weight = .Medium)
-		if is_layer_edited(role) {
-			save := kit.button(fmt.tprintf("layer_save_%d", int(role)), "Save", size = .Small)
-			if save.is_activated do save_preset(role, slot.layer.name)
+		if ui.row(
+			fmt.tprintf("layer_row_%d", int(role)),
+			{width = ui.fill(), height = ui.points(30), align = .Center, gap = 8, padding = {2, 0, 2, 0}},
+		) {
+			on := kit.toggle(fmt.tprintf("layer_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
+			if on.is_changed do mark_sound_dirty()
+			kit.text(slot.layer.name, width = ui.fill(), weight = .Medium)
+			if is_layer_edited(role) {
+				save := kit.button(fmt.tprintf("layer_save_%d", int(role)), "Save", size = .Small)
+				if save.is_activated do save_preset(role, slot.layer.name)
+			}
+
+			add := kit.button(
+				fmt.tprintf("add_band_%d", int(role)),
+				"Add band",
+				size = .Small,
+				variant = .Outline,
+			)
+			if add.is_activated {
+				ref := add_band(&config, role, new_band(1000, 0))
+				choose_band(ref)
+				mark_sound_dirty()
+			}
+
+			build_layer_menu(role)
 		}
 
-		add := kit.button(
-			fmt.tprintf("add_band_%d", int(role)),
-			"Add band",
-			size = .Small,
-			variant = .Outline,
-		)
-		if add.is_activated {
-			ref := add_band(&config, role, new_band(1000, 0))
-			choose_band(ref)
-			mark_sound_dirty()
-		}
+		if ui.col(fmt.tprintf("bands_%d", int(role)), {width = ui.fill(), gap = 0, padding = {2, 0, 2, 0}}) {
+			for index in 0 ..< len(slot.layer.bands) {
+				build_band_row(role, index, &slot.layer.bands[index])
 
-		build_layer_menu(role)
-	}
-
-	if ui.col(fmt.tprintf("bands_%d", int(role)), {width = ui.fill(), gap = 0, padding = {6, 0, 6, 0}}) {
-		for index in 0 ..< len(slot.layer.bands) {
-			build_band_row(role, index, &slot.layer.bands[index])
-
-			// The editor follows the row it edits, so it never drifts away down the list.
-			is_chosen_here := state.has_chosen_band && state.chosen_band == Band_Ref{role = role, index = index}
-			if is_chosen_here {
-				build_chosen_band_box()
+				// The editor follows the row it edits, so it never drifts away down the list.
+				is_chosen_here := state.has_chosen_band && state.chosen_band == Band_Ref{role = role, index = index}
+				if is_chosen_here {
+					build_chosen_band_box()
+				}
 			}
 		}
 	}

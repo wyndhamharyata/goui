@@ -180,6 +180,7 @@ pressing_a_starter_sound_gives_the_headphone_a_low_shelf_and_a_high_shelf :: pro
 
 	headless.click("Library")
 	headless.click("Headphone")
+	headless.scroll("tab_content", {0, 120})
 	headless.click("starter_1")
 
 	sound := goui.to_sound()

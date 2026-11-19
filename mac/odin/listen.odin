@@ -28,9 +28,15 @@ Db_Slider_Paint :: struct {
 build_listen_tab :: proc() {
 	build_listen_set_row()
 
-	for role in LAYER_ROLES {
-		build_layer_chain_row(role)
+	kit.divider()
+
+	if ui.col("layer_chain", {width = ui.fill(), gap = 8, padding = {4, 0, 0, 0}}) {
+		for role in LAYER_ROLES {
+			build_layer_chain_row(role)
+		}
 	}
+
+	kit.divider()
 
 	build_sliders()
 }
@@ -40,7 +46,7 @@ build_layer_chain_row :: proc(role: Layer_Role) {
 	label := LAYER_LABELS[int(role)]
 
 	if !slot.has_layer {
-		if ui.row(fmt.tprintf("add_chain_%d", int(role)), {width = ui.fill(), height = ui.points(30), align = .Center, padding = {12, 0, 12, 0}}) {
+		if ui.row(fmt.tprintf("add_chain_%d", int(role)), {width = ui.fill(), height = ui.points(30), align = .Center, padding = {0, 0, 0, 0}}) {
 			added := kit.button(
 				fmt.tprintf("add_layer_%d", int(role)),
 				fmt.tprintf("Add %s", label),
@@ -59,7 +65,7 @@ build_layer_chain_row :: proc(role: Layer_Role) {
 
 	if ui.row(
 		fmt.tprintf("chain_%d", int(role)),
-		{width = ui.fill(), height = ui.points(26), align = .Center, gap = 8, padding = {12, 0, 12, 0}},
+		{width = ui.fill(), height = ui.points(26), align = .Center, gap = 8, padding = {0, 0, 0, 0}},
 	) {
 		on := kit.toggle(fmt.tprintf("chain_on_%d", int(role)), &slot.layer.on, label, is_label_hidden = true)
 		if on.is_changed do mark_sound_dirty()
@@ -85,13 +91,14 @@ build_sliders :: proc() {
 	played := list_played_bands(&config)
 	if config.auto_preamp do config.preamp_db = f32(engine.auto_preamp_db(played))
 
-	if ui.col("sliders", {width = ui.fill(), gap = 2, padding = {12, 0, 12, 4}}) {
+	if ui.col("sliders", {width = ui.fill(), gap = 6, padding = {4, 0, 4, 0}}) {
 		track := build_db_slider("bass", &config.sliders.bass_db, "Bass", SLIDER_RANGE_DB)
 		if track.is_changed do mark_playback_changed()
 		track = build_db_slider("vocals", &config.sliders.vocals_db, "Vocals", SLIDER_RANGE_DB)
 		if track.is_changed do mark_playback_changed()
 		track = build_db_slider("treble", &config.sliders.treble_db, "Treble", SLIDER_RANGE_DB)
 		if track.is_changed do mark_playback_changed()
+		kit.divider()
 		build_preamp()
 	}
 }
@@ -113,7 +120,7 @@ build_db_slider :: proc(id: string, value: ^f32, label: string, range: [2]f32) -
 build_preamp :: proc() {
 	if ui.row(
 		"",
-		{width = ui.fill(), height = ui.points(SLIDER_ROW_HEIGHT_PT), align = .Center, gap = 10},
+		{width = ui.fill(), height = ui.points(SLIDER_ROW_HEIGHT_PT), align = .Center, gap = 10, padding = {0, 2, 0, 2}},
 	) {
 		kit.text("Preamp", width = ui.points(SLIDER_LABEL_WIDTH_PT), weight = .Medium)
 		track := build_db_track("preamp", &config.preamp_db, "Preamp", PREAMP_RANGE_DB)
@@ -123,6 +130,7 @@ build_preamp :: proc() {
 		}
 		auto := kit.toggle_chip("auto_preamp", &config.auto_preamp, "Auto")
 		if auto.is_changed do mark_playback_changed()
+		ui.box("", {width = ui.points(6)})
 		build_db_value(config.preamp_db)
 	}
 }
