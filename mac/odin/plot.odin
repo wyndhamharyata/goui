@@ -260,11 +260,9 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 	}
 }
 
-// The plot is inset by 12 pt each side, so its width is the window less 24.
+// The plot is inset by 12 pt each side, so its width is the sheet less 24.
 plot_box_size :: proc() -> [2]f32 {
-	window := ui.window_size()
-
-	return {window.x - 24, to_plot_height()}
+	return {read_panel_width() - 24, to_plot_height()}
 }
 
 // The bars behind the curve: the music at each pitch, drawn under the labels.

@@ -294,6 +294,9 @@ _make_metal_layer :: proc(device: ^MTL.Device) -> ^CA.MetalLayer {
 	defer mac.CGColorSpaceRelease(p3)
 	objc_send(nil, layer, "setColorspace:", rawptr(p3))
 
+	// A menu bar panel keeps to its right edge, so a frame drawn before a resize shows unstretched.
+	if _state.is_accessory do objc_send(nil, layer, "setContentsGravity:", NS.AT("topRight"))
+
 	return layer
 }
 

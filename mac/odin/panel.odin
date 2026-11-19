@@ -17,6 +17,12 @@ TAB_IDS := [3]string{"listen", "tune", "library"}
 TAB_LABELS := [3]string{"Listen", "Tune", "Library"}
 
 build_panel :: proc() {
+	left_pt := ui.window_size().x - read_panel_width()
+	slot := ui.box("panel_slot", {width = ui.fill(), height = ui.fill(), padding = {left_pt, 0, 0, 0}})
+	if ui.scope(slot) do build_sheet()
+}
+
+build_sheet :: proc() {
 	if ui.col(
 		"panel",
 		{
@@ -155,12 +161,12 @@ build_zoom_row :: proc() {
 
 // The three columns need the room; while the window walks to it, the one pane holds.
 is_wide_layout :: proc() -> bool {
-	return ui.window_size().x >= PANEL_WIDE_WIDTH_PT - 1
+	return read_panel_width() >= PANEL_WIDE_WIDTH_PT - 1
 }
 
 // The plot grows with the window, so the columns appear at the height they keep.
 to_plot_height :: proc() -> f32 {
-	width := ui.window_size().x
+	width := read_panel_width()
 	share := clamp((width - PANEL_NARROW_WIDTH_PT) / (PANEL_WIDE_WIDTH_PT - PANEL_NARROW_WIDTH_PT), 0, 1)
 
 	return PLOT_HEIGHT_NARROW_PT + (PLOT_HEIGHT_WIDE_PT - PLOT_HEIGHT_NARROW_PT) * share

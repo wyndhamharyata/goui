@@ -42,6 +42,8 @@ State :: struct {
 	resize_to:         [2]f32,
 	resize_from:       [2]f32,
 	resize_started_at: time.Tick,
+	// The width the sheet draws at while the window walks, or 0 for the window's width.
+	panel_width_pt:    f32,
 }
 
 state: State
@@ -262,11 +264,18 @@ tick_panel_resize :: proc() {
 
 	is_arrived := share >= 1
 	size := wanted if is_arrived else next
-	app.resize_window(app.MAIN_WINDOW, size)
 
-	// The window keeps its right edge under the item's right edge, so it grows and shrinks in place.
-	if origin, ok := to_panel_origin(size.x); ok do app.place_window(app.MAIN_WINDOW, origin)
+	// The window takes the larger width at once and only the sheet walks. A moving window shows its
+	// new frame a frame before its new picture and glass, which flickers at the edge.
+	window_size := wanted if is_arrived else [2]f32{max(start.x, wanted.x), max(start.y, wanted.y)}
+	if window_size != ui.window_size() {
+		app.resize_window(app.MAIN_WINDOW, window_size)
 
+		// The window keeps its right edge under the item's right edge, so it grows and shrinks in place.
+		if origin, ok := to_panel_origin(window_size.x); ok do app.place_window(app.MAIN_WINDOW, origin)
+	}
+
+	state.panel_width_pt = 0 if is_arrived else size.x
 	if is_arrived do state.resize_to = {}
 
 	ui.request_frame_after(16 * time.Millisecond)
@@ -292,6 +301,13 @@ to_panel_width :: proc(is_wide: bool) -> f32 {
 
 // The panel's top left: its right edge under the item's, its top edge under the menu bar.
 // The rect holds x, y, width and height.
+// The sheet keeps to the window's right edge, under the menu bar item.
+read_panel_width :: proc() -> f32 {
+	if state.panel_width_pt > 0 do return state.panel_width_pt
+
+	return ui.window_size().x
+}
+
 to_panel_origin :: proc(panel_width: f32) -> ([2]f32, bool) {
 	item, ok := platform.status_item_rect()
 	if !ok do return {}, false
