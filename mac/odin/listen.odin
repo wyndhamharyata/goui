@@ -125,7 +125,7 @@ build_db_slider :: proc(id: string, value: ^f32, label: string, range: [2]f32) -
 build_preamp :: proc() {
 	if ui.row(
 		"",
-		{width = ui.fill(), height = ui.points(SLIDER_ROW_HEIGHT_PT), align = .Center, gap = 10, padding = {0, 2, 0, 2}},
+		{width = ui.fill(), height = ui.points(SLIDER_ROW_HEIGHT_PT), align = .Center, gap = 10},
 	) {
 		kit.text("Preamp", width = ui.points(SLIDER_LABEL_WIDTH_PT), weight = .Medium)
 		track := build_db_track("preamp", &config.preamp_db, "Preamp", PREAMP_RANGE_DB)

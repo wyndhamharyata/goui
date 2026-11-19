@@ -10,11 +10,12 @@ import "thor/platform"
 import "thor/ui"
 
 TUNE_ROW_HEIGHT_PT :: 26.0
-BAND_NUMBER_WIDTH_PT :: 26.0
-BAND_HZ_WIDTH_PT :: 48.0
-BAND_DB_WIDTH_PT :: 44.0
+BAND_NUMBER_WIDTH_PT :: 24.0
+BAND_HZ_WIDTH_PT :: 40.0
+BAND_DB_WIDTH_PT :: 40.0
 BAND_Q_WIDTH_PT :: 36.0
 BAND_SWITCH_WIDTH_PT :: 22.0
+BAND_COLUMN_GAP_PT :: 6.0
 
 build_tune_tab :: proc() {
 	build_band_table_head()
@@ -40,7 +41,7 @@ build_tune_tab :: proc() {
 // One head for the whole table, as the design draws: Band, Hz, dB, Q.
 build_band_table_head :: proc() {
 	// 14 pt meets the layer wash's 8 and the row's 6, so each head lines up with its column.
-	if ui.row("band_table_head", {width = ui.fill(), height = ui.points(22), align = .Center, gap = 8, padding = {14, 4, 14, 4}}) {
+	if ui.row("band_table_head", {width = ui.fill(), height = ui.points(22), align = .Center, gap = BAND_COLUMN_GAP_PT, padding = {14, 4, 14, 4}}) {
 		head_color := kit.with_opacity(kit.colors.base_content, 0.6)
 		kit.text("Band", head_color, font_size = 11, width = ui.fill())
 		kit.text("Hz", head_color, font_size = 11, width = ui.points(BAND_HZ_WIDTH_PT), align = .End)
@@ -71,7 +72,7 @@ build_layer_table :: proc(role: Layer_Role) {
 	label := LAYER_LABELS[int(role)]
 
 	if !slot.has_layer {
-		if ui.row(fmt.tprintf("add_table_%d", int(role)), {width = ui.fill(), height = ui.points(30), align = .Center, padding = {0, 4, 0, 4}}) {
+		if ui.row(fmt.tprintf("add_table_%d", int(role)), {width = ui.fill(), height = ui.points(30), align = .Center}) {
 			added := kit.button(
 				fmt.tprintf("add_table_layer_%d", int(role)),
 				fmt.tprintf("Add %s", label),
@@ -167,7 +168,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			else do choose_band(ref)
 		}
 
-		if ui.row("", {width = ui.fill(), align = .Center, gap = 8}) {
+		if ui.row("", {width = ui.fill(), align = .Center, gap = BAND_COLUMN_GAP_PT}) {
 			ui.box(
 				"",
 				{
@@ -184,7 +185,6 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 				{
 					width = ui.fill(),
 					font_size = 12,
-					text_color = band_type_color(band.type),
 					text_fit = .Truncate,
 				},
 				BAND_TYPE_LABELS[int(band.type)],

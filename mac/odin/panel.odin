@@ -217,12 +217,12 @@ build_wide_pane :: proc(id, title: string, build: proc(), weight: f32) {
 			height = ui.fill(),
 			gap = 2,
 			flags = {.Scroll, .Clip},
-			padding = {0, 0, 16, 16},
+			padding = {12, 0, 16, 16},
 		},
 	)
 	if ui.scope(pane) {
 		ui.current_parent().label = fmt.tprintf("%s column", title)
-		if ui.row(fmt.tprintf("pane_head_%s", id), {width = ui.fill(), height = ui.points(20), align = .Center, padding = {12, 0, 12, 0}}) {
+		if ui.row(fmt.tprintf("pane_head_%s", id), {width = ui.fill(), height = ui.points(20), align = .Center}) {
 			kit.text(title, weight = .Semibold)
 		}
 

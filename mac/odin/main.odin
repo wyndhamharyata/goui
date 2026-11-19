@@ -2,6 +2,7 @@
 package main
 
 import "core:fmt"
+import "core:math"
 import "core:strings"
 import "core:time"
 import "engine"
@@ -253,9 +254,10 @@ tick_panel_resize :: proc() {
 
 	start := state.resize_from
 	wanted := state.resize_to
+	// Whole points keep the window's edge on a pixel, instead of flickering between two.
 	next := [2]f32 {
-		start.x + (wanted.x - start.x) * f32(share),
-		start.y + (wanted.y - start.y) * f32(share),
+		math.round(start.x + (wanted.x - start.x) * f32(share)),
+		math.round(start.y + (wanted.y - start.y) * f32(share)),
 	}
 
 	is_arrived := share >= 1

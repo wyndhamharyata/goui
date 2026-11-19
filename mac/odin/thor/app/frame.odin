@@ -48,6 +48,7 @@ _run_frame :: proc() -> bool {
 begin_frame :: proc() -> (since_last: time.Duration) {
 	window := _current
 	free_all(context.temp_allocator)
+	_apply_pending_window_frame(window)
 	if window.id == MAIN_WINDOW do dev._apply_test_typing()
 
 	start := platform.now()

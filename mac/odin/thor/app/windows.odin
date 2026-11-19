@@ -77,15 +77,33 @@ set_menu_items :: proc(items: []platform.Menu_Item) {
 	platform._set_app_menu_items(items)
 }
 
-// Resizes the window's content. The window's top left stays where it was.
+// A size or a place waits for the next frame, so the layout is measured against the window it draws into.
+_pending_size: [2]f32
+_has_pending_size: bool
+_pending_origin: [2]f32
+_has_pending_origin: bool
+
+// Resizes the window's content at the next frame. The window's top left stays where it was.
 resize_window :: proc(id: string, size: [2]f32) {
-	if window := _find_window(id); window != nil do platform.set_window_size(window._platform, size)
+	_pending_size, _has_pending_size = size, true
 }
 
-// Moves the window so its top left is at this screen point, in points from the top left of the
-// screen the menu bar item is on. With no item it does nothing.
+// Moves the window at the next frame so its top left is at this screen point, in points from the top
+// left of the screen the menu bar item is on. With no item it does nothing.
 place_window :: proc(id: string, top_left: [2]f32) {
-	if window := _find_window(id); window != nil do platform.set_window_origin(window._platform, top_left)
+	_pending_origin, _has_pending_origin = top_left, true
+}
+
+// Takes the size and the place queued since the last frame, before the layout reads the window size.
+_apply_pending_window_frame :: proc(window: ^Window) {
+	if _has_pending_size {
+		platform.set_window_size(window._platform, _pending_size)
+		_has_pending_size = false
+	}
+	if _has_pending_origin {
+		platform.set_window_origin(window._platform, _pending_origin)
+		_has_pending_origin = false
+	}
 }
 
 // Hides the window without closing it. open_window brings it back.
