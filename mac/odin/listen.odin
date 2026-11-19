@@ -133,10 +133,9 @@ build_preamp :: proc() {
 			config.auto_preamp = false
 			mark_playback_changed()
 		}
+		build_db_value(config.preamp_db)
 		auto := kit.toggle_chip("auto_preamp", &config.auto_preamp, "Auto")
 		if auto.is_changed do mark_playback_changed()
-		ui.box("", {width = ui.points(6)})
-		build_db_value(config.preamp_db)
 	}
 }
 

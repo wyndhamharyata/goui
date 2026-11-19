@@ -39,7 +39,8 @@ build_tune_tab :: proc() {
 
 // One head for the whole table, as the design draws: Band, Hz, dB, Q.
 build_band_table_head :: proc() {
-	if ui.row("band_table_head", {width = ui.fill(), height = ui.points(22), align = .Center, gap = 8}) {
+	// 16 pt meets the layer wash's 8 and the row's 6, so each head lines up with its column.
+	if ui.row("band_table_head", {width = ui.fill(), height = ui.points(22), align = .Center, gap = 8, padding = {16, 4, 16, 4}}) {
 		head_color := kit.with_opacity(kit.colors.base_content, 0.6)
 		kit.text("Band", head_color, font_size = 11, width = ui.fill())
 		kit.text("Hz", head_color, font_size = 11, width = ui.points(BAND_HZ_WIDTH_PT), align = .End)
@@ -113,10 +114,12 @@ build_layer_table :: proc(role: Layer_Role) {
 
 			add := kit.button(
 				fmt.tprintf("add_band_%d", int(role)),
-				"Add band",
+				"",
+				"plus",
+				variant = .Ghost,
 				size = .Small,
-				variant = .Outline,
 			)
+			add.box.label = fmt.tprintf("Add a band to %s", label)
 			if add.is_activated {
 				ref := add_band(&config, role, new_band(1000, 0))
 				choose_band(ref)
@@ -220,12 +223,19 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 
 			switch_column := ui.box("", {width = ui.points(BAND_SWITCH_WIDTH_PT), align = .Center})
 			if ui.scope(switch_column) {
-				on := kit.toggle(
+				// A dot reads as part of the row, where a switch in every row reads as a control bolted on.
+				dot := ui.box(
 					fmt.tprintf("band_on_%d_%d", int(role), index),
-					&band.on,
-					"On",
-					is_label_hidden = true,
+					{
+						width = ui.points(18),
+						height = ui.points(18),
+						corner_radius = 9,
+						border_width = 1,
+						border_color = kit.with_opacity(kit.colors.base_content, 0.4),
+						bg = kit.with_opacity(kit.colors.base_content, 0.85) if band.on else {},
+					},
 				)
+				on := kit.as_toggle(dot, &band.on, "On")
 				if on.is_changed do mark_sound_dirty()
 			}
 		}

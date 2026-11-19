@@ -12,7 +12,7 @@ import "thor/ui"
 
 PANEL_NARROW_WIDTH_PT :: 360.0
 PANEL_WIDE_WIDTH_PT :: 1000.0
-PANEL_NARROW_HEIGHT_PT :: 620.0
+PANEL_NARROW_HEIGHT_PT :: 680.0
 PANEL_WIDE_HEIGHT_PT :: 680.0
 PANEL_GAP_PT :: 6.0
 // The wide switch resizes over this many seconds, so the pane grows with its content.
