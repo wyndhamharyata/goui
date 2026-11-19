@@ -11,7 +11,9 @@ import "thor/ui"
 PLOT_LABEL_GUTTER_PT :: 22.0
 PLOT_MIN_DB :: -15.0
 PLOT_MAX_DB :: 15.0
-PLOT_CURVE_POINT_COUNT :: 480
+PLOT_CURVE_POINT_COUNT :: 1536
+PLOT_CURVE_THICKNESS_PT :: 2.0
+PLOT_CURVE_HALO_THICKNESS_PT :: 3.5
 PLOT_POINT_RADIUS_PT :: 9.0
 PLOT_POINT_HIT_PT :: 14.0
 Q_HANDLE_HALF_WIDTH_PT :: 34.0
@@ -131,7 +133,7 @@ handle_plot_input :: proc(plot: ^ui.Box) {
 		if state.is_option_solo {
 			state.is_option_solo = false
 			state.is_solo_on = false
-			state.solo_band = {}
+			state.solo_band = Band_Ref{index = -1}
 			mark_playback_changed()
 		}
 		mark_sound_dirty()
@@ -145,7 +147,20 @@ build_plot_samples :: proc(paint: ^Plot_Paint) {
 		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
 		frequency_hz := paint.range_hz[0] * math.pow(paint.range_hz[1] / paint.range_hz[0], f64(share))
 		paint.samples_hz[index] = frequency_hz
-		paint.samples_db[index] = response_db_at(played, frequency_hz)
+		paint.samples_db[index] = 0
+	}
+
+	// Each band answers all the frequencies in one call, which works out its filter once.
+	magnitudes := make([dynamic]f64, PLOT_CURVE_POINT_COUNT, context.temp_allocator)
+
+	for band in played {
+		render_band, ok, _ := engine.to_render_band(band)
+		if !ok do continue
+
+		engine.render_band_response(render_band, 48_000, paint.samples_hz[:], magnitudes[:])
+		for index in 0 ..< PLOT_CURVE_POINT_COUNT {
+			paint.samples_db[index] += 20 * math.log10(max(magnitudes[index], 1e-9))
+		}
 	}
 }
 
@@ -288,12 +303,11 @@ draw_chosen_region :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_
 	color := kit.with_opacity(band_type_color(band.type), 0.10 * opacity)
 	column_width := (rect_px.z - rect_px.x) / f32(PLOT_CURVE_POINT_COUNT - 1) + 1
 
-	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
-		frequencies := [1]f64{paint.samples_hz[index]}
-		magnitudes := [1]f64{}
-		engine.render_band_response(render_band, 48_000, frequencies[:], magnitudes[:])
+	magnitudes := make([dynamic]f64, PLOT_CURVE_POINT_COUNT, context.temp_allocator)
+	engine.render_band_response(render_band, 48_000, paint.samples_hz[:], magnitudes[:])
 
-		level_db := 20 * math.log10(max(magnitudes[0], 1e-9))
+	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
+		level_db := 20 * math.log10(max(magnitudes[index], 1e-9))
 		y := to_db_px(level_db, rect_px)
 		top := min(zero_y, y)
 		bottom := max(zero_y, y)
@@ -365,57 +379,23 @@ draw_grid :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 }
 
 draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
-	// A column per sample joins its neighbour, so the curve needs no rotated instance.
 	// The acid of goui's icon marks the played curve, and nothing else in the panel.
+	// The stroke is opaque, so the segments that overlap at their joints draw as one line.
 	curve_color := kit.with_opacity(kit.to_color(0xd4ff3fff), opacity)
-	halo := [4]f32{0.0, 0.0, 0.0, 0.5 * opacity}
-	column_width := (rect_px.z - rect_px.x) / f32(PLOT_CURVE_POINT_COUNT - 1) + 1
+	shadow := [4]f32{0.0, 0.0, 0.0, 0.5 * opacity}
+
+	previous_x := rect_px.x
 	previous_y := to_db_px(paint.samples_db[0], rect_px)
 
 	for index in 1 ..< PLOT_CURVE_POINT_COUNT {
 		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
 		x := rect_px.x + share * (rect_px.z - rect_px.x)
 		y := to_db_px(paint.samples_db[index], rect_px)
-		top := min(previous_y, y)
-		bottom := max(previous_y, y)
-		// A flat or near-flat stretch still draws a line two pixels tall.
-		if bottom - top < ui.to_px(2) do bottom = top + ui.to_px(2)
-		previous_y = y
 
-		render.push(
-			{
-				rect = {x - column_width, top - 1, x + 1, bottom + 1},
-				color = halo,
-				corner_radius = {1, 1, 1, 1},
-				clip = clip_px,
-			},
-		)
-		render.push(
-			{
-				rect = {x - column_width, top, x, bottom},
-				color = curve_color,
-				corner_radius = {1, 1, 1, 1},
-				clip = clip_px,
-			},
-		)
+		push_line({previous_x, previous_y + 1}, {x, y + 1}, ui.to_px(PLOT_CURVE_THICKNESS_PT), shadow, clip_px)
+		push_line({previous_x, previous_y}, {x, y}, ui.to_px(PLOT_CURVE_THICKNESS_PT), curve_color, clip_px)
+		previous_x, previous_y = x, y
 	}
-}
-
-// The summed gain of the played bands at one frequency, in dB.
-response_db_at :: proc(bands: []engine.Band, frequency_hz: f64) -> f64 {
-	total := 0.0
-	frequencies := [1]f64{frequency_hz}
-	magnitudes := [1]f64{}
-
-	for band in bands {
-		render_band, ok, _ := engine.to_render_band(band)
-		if !ok do continue
-
-		engine.render_band_response(render_band, 48_000, frequencies[:], magnitudes[:])
-		total += 20 * math.log10(max(magnitudes[0], 1e-9))
-	}
-
-	return total
 }
 
 draw_region_labels :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
@@ -511,7 +491,7 @@ build_point_menu :: proc() {
 		is_solo := state.is_solo_on && state.solo_band == plot_state.menu_ref
 		if kit.menu_item("solo", "End Solo" if is_solo else "Solo this band").is_activated {
 			state.is_solo_on = !is_solo
-			state.solo_band = plot_state.menu_ref if !is_solo else Band_Ref{}
+			state.solo_band = plot_state.menu_ref if !is_solo else Band_Ref{index = -1}
 			mark_playback_changed()
 		}
 		on_label := "Turn off" if band.on else "Turn on"
@@ -530,7 +510,7 @@ build_point_menu :: proc() {
 		if kit.menu_item("delete", "Delete", tone = .Error).is_activated {
 			if state.is_solo_on && state.solo_band == plot_state.menu_ref {
 				state.is_solo_on = false
-				state.solo_band = {}
+				state.solo_band = Band_Ref{index = -1}
 			}
 			remove_band(&config, plot_state.menu_ref)
 			drop_band_choice()
@@ -547,7 +527,8 @@ choose_band :: proc(ref: Band_Ref) {
 }
 
 drop_band_choice :: proc() {
-	state.chosen_band = Band_Ref{}
+	// Index -1 matches no band, so the empty choice cannot equal band 1's ref.
+	state.chosen_band = Band_Ref{index = -1}
 	state.has_chosen_band = false
 }
 
@@ -653,12 +634,13 @@ push_line :: proc(from, to: [2]f32, thickness: f32, color: [4]f32, clip: [4]f32)
 	half_thickness := thickness / 2
 	center := [2]f32{(from.x + to.x) / 2, (from.y + to.y) / 2}
 
+	// Each end reaches half the thickness past its point, so joints between segments stay full width.
 	render.push(
 		{
 			rect = {
-				center.x - length / 2,
+				center.x - length / 2 - half_thickness,
 				center.y - half_thickness,
-				center.x + length / 2,
+				center.x + length / 2 + half_thickness,
 				center.y + half_thickness,
 			},
 			color = color,

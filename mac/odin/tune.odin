@@ -10,8 +10,15 @@ import "thor/platform"
 import "thor/ui"
 
 TUNE_ROW_HEIGHT_PT :: 26.0
+BAND_NUMBER_WIDTH_PT :: 20.0
+BAND_HZ_WIDTH_PT :: 48.0
+BAND_DB_WIDTH_PT :: 44.0
+BAND_Q_WIDTH_PT :: 36.0
+BAND_SWITCH_WIDTH_PT :: 36.0
 
 build_tune_tab :: proc() {
+	build_band_table_head()
+
 	for role in LAYER_ROLES {
 		build_layer_table(role)
 	}
@@ -20,10 +27,24 @@ build_tune_tab :: proc() {
 		build_chosen_band_box()
 	}
 
-	// The chosen band's box sits under the table, so the scroll moves to it at the press.
+	// The chosen band's box sits under the table, so the scroll moves to it and settles there.
 	if state.is_chosen_box_due {
-		ui.set_scroll(ui.current_parent(), ui.SCROLL_END)
+		parent := ui.current_parent()
+		fmt.printfln("due: parent id %s scroll %f", parent.id, parent.scroll)
+		ui.set_scroll(parent, ui.SCROLL_END)
 		state.is_chosen_box_due = false
+	}
+}
+
+// One head for the whole table, as the design draws: Band, Hz, dB, Q.
+build_band_table_head :: proc() {
+	if ui.row("band_table_head", {width = ui.fill(), height = ui.points(18), align = .Center, gap = 8, padding = {12, 0, 12, 0}}) {
+		head_color := kit.with_opacity(kit.colors.base_content, 0.6)
+		kit.text("Band", head_color, font_size = 11, width = ui.fill())
+		kit.text("Hz", head_color, font_size = 11, width = ui.points(BAND_HZ_WIDTH_PT), align = .End)
+		kit.text("dB", head_color, font_size = 11, width = ui.points(BAND_DB_WIDTH_PT), align = .End)
+		kit.text("Q", head_color, font_size = 11, width = ui.points(BAND_Q_WIDTH_PT), align = .End)
+		ui.box("", {width = ui.points(BAND_SWITCH_WIDTH_PT)})
 	}
 }
 
@@ -115,6 +136,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 		},
 	)
 	row.label = fmt.tprintf("%s band at %.0f hertz", BAND_TYPE_LABELS[int(band.type)], band.frequency_hz)
+	row.role = .Row
 	if ui.scope(row) {
 		if ui.here().is_activated {
 			if is_chosen do drop_band_choice()
@@ -125,17 +147,27 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			ui.box(
 				"",
 				{
-					width = ui.points(44),
+					width = ui.points(BAND_NUMBER_WIDTH_PT),
 					font_family = .Mono,
-					font_size = 10,
+					font_size = 11,
 					text_color = band_type_color(band.type),
 				},
-				fmt.tprintf("%d %s", global_band_number(role, index), STORED_BAND_TYPE_KEYS[int(band.type)]),
+				fmt.tprintf("%d", global_band_number(role, index)),
 			)
 			ui.box(
 				"",
 				{
-					width = ui.points(58),
+					width = ui.fill(),
+					font_size = 12,
+					text_color = band_type_color(band.type),
+					text_fit = .Truncate,
+				},
+				BAND_TYPE_LABELS[int(band.type)],
+			)
+			ui.box(
+				"",
+				{
+					width = ui.points(BAND_HZ_WIDTH_PT),
 					font_family = .Mono,
 					font_size = 12,
 					text_align = .End,
@@ -146,7 +178,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			ui.box(
 				"",
 				{
-					width = ui.points(50),
+					width = ui.points(BAND_DB_WIDTH_PT),
 					font_family = .Mono,
 					font_size = 12,
 					text_align = .End,
@@ -157,7 +189,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			ui.box(
 				"",
 				{
-					width = ui.points(44),
+					width = ui.points(BAND_Q_WIDTH_PT),
 					font_family = .Mono,
 					font_size = 12,
 					text_align = .End,
@@ -165,13 +197,16 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 				q_text,
 			)
 
-			on := kit.toggle(
-				fmt.tprintf("band_on_%d_%d", int(role), index),
-				&band.on,
-				"On",
-				is_label_hidden = true,
-			)
-			if on.is_changed do mark_sound_dirty()
+			switch_column := ui.box("", {width = ui.points(BAND_SWITCH_WIDTH_PT), height = ui.fill(), align = .Center})
+			if ui.scope(switch_column) {
+				on := kit.toggle(
+					fmt.tprintf("band_on_%d_%d", int(role), index),
+					&band.on,
+					"On",
+					is_label_hidden = true,
+				)
+				if on.is_changed do mark_sound_dirty()
+			}
 		}
 	}
 }
@@ -304,6 +339,8 @@ to_layer_auto_eq_text :: proc(layer: ^Layer) -> string {
 
 // The chosen band's box. It draws nothing while no band is chosen.
 build_chosen_band_box :: proc() {
+	if !state.has_chosen_band do return
+
 	band, ok := find_band(&config, state.chosen_band)
 	if !ok do return
 
@@ -328,14 +365,14 @@ build_chosen_band_box :: proc() {
 			if solo.is_changed {
 				state.is_solo_on = is_this_solo
 				if is_this_solo do state.solo_band = state.chosen_band
-				else do state.solo_band = {}
+				else do state.solo_band = Band_Ref{index = -1}
 				mark_playback_changed()
 			}
 			delete := kit.button("delete_band", "Delete", size = .Small, tone = .Error, variant = .Ghost)
 			if delete.is_activated {
 				if state.is_solo_on && state.solo_band == state.chosen_band {
 					state.is_solo_on = false
-					state.solo_band = {}
+					state.solo_band = Band_Ref{index = -1}
 				}
 				remove_band(&config, state.chosen_band)
 				drop_band_choice()

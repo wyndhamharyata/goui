@@ -39,6 +39,7 @@ build_panel :: proc() {
 		}
 
 		if state.is_wide {
+			kit.divider()
 			build_wide_columns()
 		} else {
 			build_tab_row()
@@ -157,7 +158,17 @@ to_plot_height :: proc() -> f32 {
 }
 
 build_tab_content :: proc() {
-	if ui.col("tab_content", {width = ui.fill(), height = ui.fill(), flags = {.Scroll, .Clip}, padding = {0, 0, 0, 16}}) {
+	content := ui.box(
+		"tab_content",
+		{
+			axis = .Y,
+			width = ui.fill(),
+			height = ui.fill(),
+			flags = {.Scroll, .Clip},
+			padding = {0, 0, 0, 16},
+		},
+	)
+	if ui.scope(content) {
 		ui.current_parent().label = "Tab content"
 
 		switch state.tab {
@@ -169,33 +180,69 @@ build_tab_content :: proc() {
 			build_library_tab()
 		case:
 		}
+
+		build_scrollbar(content)
 	}
 }
 
 build_wide_columns :: proc() {
 	if ui.row("wide_columns", {width = ui.fill(), height = ui.fill(), gap = 0, padding = {12, 0, 12, 0}}) {
 		build_wide_pane("listen", "Listen", build_listen_tab, 1)
+		build_pane_divider()
 		build_wide_pane("tune", "Tune", build_tune_tab, 1)
+		build_pane_divider()
 		build_wide_pane("library", "Library", build_library_tab, 1.2)
 	}
 }
 
+build_pane_divider :: proc() {
+	kit.divider({width = ui.points(1), height = ui.fill()})
+}
+
 build_wide_pane :: proc(id, title: string, build: proc(), weight: f32) {
-	style := ui.Style {
-		width   = ui.fill(weight),
-		height  = ui.fill(),
-		gap     = 2,
-		flags   = {.Scroll, .Clip},
-		padding = {0, 0, 16, 16},
-	}
-	if ui.col(fmt.tprintf("pane_%s", id), style) {
+	pane := ui.box(
+		fmt.tprintf("pane_%s", id),
+		{
+			axis = .Y,
+			width = ui.fill(weight),
+			height = ui.fill(),
+			gap = 2,
+			flags = {.Scroll, .Clip},
+			padding = {0, 0, 16, 16},
+		},
+	)
+	if ui.scope(pane) {
 		ui.current_parent().label = fmt.tprintf("%s column", title)
 		if ui.row(fmt.tprintf("pane_head_%s", id), {width = ui.fill(), height = ui.points(20), align = .Center, padding = {12, 0, 12, 0}}) {
 			kit.text(title, weight = .Semibold)
 		}
 
 		build()
+		build_scrollbar(pane)
 	}
+}
+
+// A thumb over a scrolling box's right edge, so the pane says there is more below.
+// The box holds the last frame's size and scroll, so the thumb follows one frame behind.
+build_scrollbar :: proc(scroller: ^ui.Box) {
+	track_height := scroller.size.y
+	scroll_height := max(scroller.content_size.y - scroller.size.y, 1)
+	if scroller.content_size.y <= scroller.size.y + 1 do return
+
+	thumb_height := max(track_height * scroller.size.y / scroller.content_size.y, 24)
+	thumb_top := scroller.scroll / scroll_height * (track_height - thumb_height)
+
+	ui.box(
+		"scrollbar",
+		{
+			flags       = {.Floating},
+			pos         = {scroller.size.x - 4, thumb_top},
+			width       = ui.points(3),
+			height      = ui.points(thumb_height),
+			corner_radius = 1.5,
+			bg          = kit.with_opacity(kit.colors.base_content, 0.3),
+		},
+	)
 }
 
 build_tab_row :: proc() {

@@ -44,7 +44,14 @@ config: Config
 audio_engine: engine.Engine
 
 to_default_state :: proc() -> State {
-	return {is_power_on = true, tab = "listen"}
+	fresh: State
+	fresh.is_power_on = true
+	fresh.tab = "listen"
+	// Index -1 matches no band, so the empty choice cannot equal band 1's ref.
+	fresh.chosen_band = Band_Ref{index = -1}
+	fresh.solo_band = Band_Ref{index = -1}
+
+	return fresh
 }
 
 main :: proc() {

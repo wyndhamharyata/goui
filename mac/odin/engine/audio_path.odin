@@ -420,6 +420,13 @@ start_path_callback :: proc(built: ^Built_Path) -> (err: string) {
 	return ""
 }
 
+// The Mac stops the device while it plays nothing, and a start that already runs does no harm.
+restart_io_proc :: proc(path: ^Built_Path) -> bool {
+	if !path.is_started do return true
+
+	return AudioDeviceStart(path.aggregate_id, path.io_proc_id) == 0
+}
+
 // The listener callbacks only set a flag; the panel's frame reads it on the next tick.
 @(private)
 on_output_changed :: proc "c" (

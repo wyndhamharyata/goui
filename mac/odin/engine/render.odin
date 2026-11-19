@@ -47,6 +47,8 @@ Render_State :: struct {
 	// Floats go through their bit pattern so the atomics stay lock-free.
 	input_peak_bits:  u32,
 	output_peak_bits: u32,
+	// The loudest tap sample since the watch last read it, so idle tells apart from a hang.
+	watch_peak_bits:  u32,
 	scope:            [SCOPE_FRAME_COUNT]u32,
 	scope_end:        u32,
 }
@@ -273,6 +275,11 @@ render_read_scope :: proc(state: ^Render_State, samples: []f32) {
 	}
 }
 
+// The loudest tap sample since the last read, started again from silence.
+render_read_watch_peak :: proc(state: ^Render_State) -> f32 {
+	return exchange_bits(&state.watch_peak_bits, 0)
+}
+
 // |H(z)| at z = e^(jw), the filter's gain at one frequency.
 render_band_response :: proc(
 	band: Render_Band,
@@ -445,6 +452,7 @@ render_audio :: proc "c" (
 	intrinsics.atomic_store(&state.scope_end, scope_end)
 	raise_peak(&state.input_peak_bits, input_peak_linear)
 	raise_peak(&state.output_peak_bits, output_peak_linear)
+	raise_peak(&state.watch_peak_bits, input_peak_linear)
 	intrinsics.atomic_add(&state.clipped_sample_count, clipped_sample_count)
 
 	return 0

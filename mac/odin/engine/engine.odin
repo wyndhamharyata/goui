@@ -24,6 +24,8 @@ CALLBACK_WATCH_SECONDS :: 2.0
 STEADY_RUN_SECONDS :: 20.0
 RESTART_SETTLE_SECONDS :: 0.3
 FADE_WAIT_SECONDS :: 0.005
+// Below this the tap is quiet, at about -80 dBFS.
+IDLE_PEAK_LINEAR :: f32(1e-4)
 
 Engine :: struct {
 	status:     Status,
@@ -322,6 +324,9 @@ watch_callbacks :: proc(engine: ^Engine) {
 	if time.tick_diff(engine.watch_at, time.tick_now()) > 0 do return
 
 	count := render_read_callback_count(engine.path.render)
+	// The peak is read every window, so a stall is judged on this window's sound alone.
+	peak := render_read_watch_peak(engine.path.render)
+
 	if count != engine.watched_callback_count {
 		engine.silent_watch_count = 0
 		engine.watched_callback_count = count
@@ -329,7 +334,20 @@ watch_callbacks :: proc(engine: ^Engine) {
 		return
 	}
 
-	// A device that wakes or settles on a new rate can miss one window, so only the second means a hang.
+	// The Mac plays nothing, so it stops the device. The callback is started again in place,
+	// which keeps the filters and catches the sound the moment it returns.
+	if peak <= IDLE_PEAK_LINEAR {
+		if !restart_io_proc(engine.path) {
+			rebuild(engine, "Starting the audio callback failed.", read_rebuild_wait(engine))
+			return
+		}
+
+		engine.watch_at = time.tick_add(engine.watch_at, time.Duration(CALLBACK_WATCH_SECONDS * f64(time.Second)))
+		return
+	}
+
+	// Sound still flows with no callbacks. A device that wakes or settles on a new rate can miss
+	// one window, so only the second means a hang.
 	engine.silent_watch_count += 1
 	if engine.silent_watch_count < 2 {
 		engine.watch_at = time.tick_add(engine.watch_at, time.Duration(CALLBACK_WATCH_SECONDS * f64(time.Second)))

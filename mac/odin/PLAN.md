@@ -273,8 +273,7 @@ Each step starts only when it is asked for, and ends with a commit.
 - A menu bar app's `.Panel` is borderless. It shows no title bar, no traffic lights and no square
   window shadow, so the sheet's rounded corners show what is behind them.
 - The Wide switch resizes the panel in place. The first try closed and reopened it, and the closed
-  window stayed a frame, so the panel sometimes vanished or kept its old size.
-- A visible accessory window draws through its display link. thor used the timer path for every
+  window stayed a frame, so the panel sometimes vanished or kept its old size.- A visible accessory window draws through its display link. thor used the timer path for every
   accessory app, and that path presents nothing, so a menu bar app's panel stayed empty. The fix
   lives in the copied thor and belongs in thor's repo.
 - The panel draws as one glass sheet over the windows behind it, with the system accent on the
@@ -322,3 +321,17 @@ Each step starts only when it is asked for, and ends with a commit.
 | A WKWebView inside the Odin app | It keeps one panel, but it keeps the 50 to 65 MB, the bridge and a panel no test can drive. Odin buys nothing over Swift then. |
 | The Swift engine, with an Odin UI in front | Two processes and a protocol between them. `../PLAN.md` set that design aside, and the reason stands. |
 | Rewriting the render code in Odin | The C is verified against Web Audio to 0.0001 dB. The rewrite buys nothing and risks the audio thread. |
+
+## Fixes after the switch
+
+- The watchdog tore down a healthy path whenever the Mac went audio-idle, then waited up to 60 s,
+  so goui sat deaf while music played. Silence now restarts the callback in place. Only sound with
+  no callbacks rebuilds the path.
+- The chosen band's zero ref equalled band 1's ref, so the editor never hid and the first press on
+  band 1 unchose it. The empty ref now holds index -1, which matches no band.
+- The Tune rows are pressable rows for VoiceOver, and the row press scrolls the editor into view.
+- The Tune table carries the Band / Hz / dB / Q header the web panel draws, full type names and one
+  aligned column set. Each wide pane and the narrow tab content draws a scroll thumb. The wide
+  columns take dividers between them and under the graph.
+- The curve is one 2 pt stroked line sampled 1536 times, so a Q 18 notch draws smooth. Each band's
+  response is computed in one call per band, which also made room for the higher count.
