@@ -238,6 +238,29 @@ open_file_panel :: proc() -> string {
 	return strings.clone(path->odinString())
 }
 
+// The version in the app bundle, such as 0.2.6, or "" outside a bundle.
+app_version :: proc() -> string {
+	bundle := NS.Bundle.mainBundle()
+	if bundle == nil do return ""
+
+	dictionary := objc_send(^NS.Dictionary, bundle, "infoDictionary")
+	if dictionary == nil do return ""
+
+	key := NS.String.alloc()->initWithOdinString("CFBundleShortVersionString")
+	version := objc_send(^NS.String, dictionary, "objectForKey:", key)
+	if version == nil do return ""
+
+	return strings.clone(version->odinString())
+}
+
+// Shows the standard About panel, which reads the bundle's name, version and icon.
+show_about_panel :: proc() {
+	if _headless.is_on || _state.app == nil do return
+
+	objc_send(nil, _state.app, "orderFrontStandardAboutPanel:", rawptr(nil))
+	objc_send(nil, _state.app, "activateIgnoringOtherApps:", NS.BOOL(true))
+}
+
 // Opens a web address in the person's browser.
 open_url :: proc(address: string) {
 	if _headless.is_on do return

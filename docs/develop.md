@@ -43,5 +43,5 @@ live documentation site.
 Upload `dist/goui-<version>-store.zip` manually to the Chrome Web Store Developer Dashboard (refer
 to [`store/listing.md`](../store/listing.md)).
 
-For lower-level system documentation, see [`mac/engine/README.md`](../mac/engine/README.md) for the
+For lower-level system documentation, see [`mac/odin/PLAN.md`](../mac/odin/PLAN.md) for the
 CoreAudio audio engine and [`site/README.md`](../site/README.md) for web assets.

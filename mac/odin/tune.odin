@@ -125,18 +125,17 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			ui.box(
 				"",
 				{
-					width = ui.points(18),
+					width = ui.points(44),
 					font_family = .Mono,
-					font_size = 11,
+					font_size = 10,
 					text_color = band_type_color(band.type),
-					text_align = .Center,
 				},
-				fmt.tprintf("%d", global_band_number(role, index)),
+				fmt.tprintf("%d %s", global_band_number(role, index), STORED_BAND_TYPE_KEYS[int(band.type)]),
 			)
 			ui.box(
 				"",
 				{
-					width = ui.points(64),
+					width = ui.points(58),
 					font_family = .Mono,
 					font_size = 12,
 					text_align = .End,
@@ -147,7 +146,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			ui.box(
 				"",
 				{
-					width = ui.points(56),
+					width = ui.points(50),
 					font_family = .Mono,
 					font_size = 12,
 					text_align = .End,
@@ -158,7 +157,7 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			ui.box(
 				"",
 				{
-					width = ui.points(48),
+					width = ui.points(44),
 					font_family = .Mono,
 					font_size = 12,
 					text_align = .End,

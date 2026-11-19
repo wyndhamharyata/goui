@@ -90,6 +90,8 @@ build_status_menu :: proc() -> []platform.Menu_Item {
 	append(&items, platform.Menu_Item{id = "copy_sound", label = "Copy whole sound"})
 	append(&items, platform.Menu_Item{id = "restart_engine", label = "Restart engine"})
 	append(&items, platform.Menu_Item{id = "help", label = "Help"})
+	append(&items, platform.Menu_Item{id = "about", label = "About goui"})
+	append(&items, platform.Menu_Item{id = "update", label = "Update"})
 
 	return items[:]
 }
@@ -159,6 +161,10 @@ frame :: proc() {
 	if ui.is_menu_picked("copy_sound") do platform.set_clipboard(to_auto_eq_text())
 	if ui.is_menu_picked("restart_engine") do engine.restart_by_hand(&audio_engine)
 	if ui.is_menu_picked("help") do platform.open_url("https://goui.mwyndham.dev/mac")
+	if ui.is_menu_picked("about") do platform.show_about_panel()
+	if ui.is_menu_picked("update") do platform.open_url("https://goui.mwyndham.dev/mac#install")
+
+	poll_set_request()
 
 	build_spectrum_bars()
 	build_panel()

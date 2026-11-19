@@ -38,7 +38,7 @@ import { clamp } from "./math.js";
 
 export const sliderRangeDb = [-6, 6];
 export const preampRangeDb = [-24, 12];
-// The Mac engine plays up to this many bands that are on, as maxBandCount in mac/engine/Sources/Render/include/Render.h.
+// The Mac app plays up to this many bands that are on, as MAX_PLAYED_BAND_COUNT in mac/odin/model.odin.
 export const maxPlayedBandCount = 32;
 
 export const layerOrder = ["headphone", "ear", "taste"];

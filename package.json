@@ -9,7 +9,7 @@
     "readme-images": "node scripts/make-readme-images.mjs",
     "dependencies-file": "node scripts/make-dependencies.mjs",
     "zip": "node scripts/make-extension-zip.mjs",
-    "mac": "sh mac/engine/App/reinstall.sh",
+    "mac": "sh mac/odin/install.sh",
     "release": "node scripts/release.mjs",
     "store-images": "node scripts/make-store-images.mjs",
     "targets": "node scripts/make-targets.mjs"

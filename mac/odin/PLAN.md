@@ -1,7 +1,7 @@
 # goui for macOS in Odin, plan
 
-An experiment. The Mac app becomes one Odin binary drawn with thor. The Swift app stays the shipped
-app until this one matches it. The extension does not change.
+The Mac app is one Odin binary drawn with thor. It replaced the Swift app. The extension does not
+change.
 
 ## Why
 
@@ -15,8 +15,8 @@ One Odin binary plays the sound and draws the panel.
 - The panel is native. VoiceOver, the keyboard and the system's Liquid Glass come from thor.
 - The panel gets journeys. thor runs an app with no window, inside `odin test`, so a Mac journey
   runs like an extension journey.
-- The web view, the `goui://app` server, `mac/web/` and the bridge are deleted.
-- The audio thread is Odin now, ported from the C the Swift app plays.
+- The web view, the `goui://app` server, `mac/web/` and the bridge are gone.
+- The audio thread is Odin now, ported from the C the Swift app played.
 
 The cost is the panel itself, written twice. The extension keeps its page in JavaScript. This app
 draws its own in Odin. The fixtures below keep the two in step.
@@ -25,14 +25,13 @@ draws its own in Odin. The fixtures below keep the two in step.
 
 - Odin runs everything, the audio callback included. The audio thread allocates nothing and takes
   no lock, as the C did.
-- The C render code stays only as the test oracle until the Swift app goes. The parity tests play
-  both and compare.
+- The C render and the Swift app are gone. Nothing links C.
 - thor is a folder copied in, as its README says, from `../../thor` at the repo's side.
-- One thing has one name across the extension, the Swift app and this app. The storage files keep
-  their names and their keys.
+- One thing has one name across the extension and this app. The storage files keep their names
+  and their keys, so a sound from the Swift app carries across.
 - The panel is a redesign, not a port of the web layout. It follows the design section below.
-- Nothing ships from this app while the Swift app is the shipped app. The switch step, and only
-  it, takes the LaunchAgent and the installer. The name is goui from now on.
+- This app is the shipped Mac app. It owns the bundle, the LaunchAgent, the installer and
+  `goui set`.
 
 ## One process
 
@@ -40,7 +39,7 @@ draws its own in Odin. The fixtures below keep the two in step.
 | --- | --- | --- |
 | Owns | The tap, the aggregate device, the C biquads, the stored sound | The menu bar item, the panel window, the graph, the Library, the Sets |
 | Odin | The tap, the device listeners, the stall watch, the biquads, the config files | The redesign below, drawn by thor |
-| C | `Render.c` and `Biquad.c`, kept as the test oracle only | None |
+| C | None. The Swift app and its render are gone | None |
 
 At launch the app reads `config.json` and plays the stored sound before any window opens. The
 audio callback runs on Core Audio's own thread. The engine reads its callback count every 2 s and
@@ -59,26 +58,24 @@ There is no bridge. Both halves share one process and one state.
 
 ## The render code
 
-The Web Audio filters and the audio callback are Odin now, ported from the C the Swift app plays.
-`engine/render.odin` holds the eight band kinds, the 20 ms crossfade between two filter chains, the
-meters and the 8192-frame scope. The audio thread runs it with no allocation and no lock.
+The Web Audio filters and the audio callback are Odin. `engine/render.odin` holds the eight band
+kinds, the 20 ms crossfade between two filter chains, the meters and the 8192-frame scope. The
+audio thread runs it with no allocation and no lock.
 
-`engine/c/` keeps the C, and nothing in the app links it. It is the test oracle until the Swift app
-goes: the parity tests play both renders with the same buffers and compare. They match at 121
-frequencies for all eight band kinds, and sample for sample through a sound change and its fade.
-When those tests pass and the Swift app is deleted, the C goes.
+The C render and the Swift app are deleted. Before they went, the parity tests played both renders
+with the same buffers: 121 frequencies for all eight band kinds, and sample for sample through a
+sound change and its fade.
 
 ## Storage
 
 The app keeps its settings in `~/Library/Application Support/goui`, with the names and the keys
-the Swift app writes. The two share them, so the person's sound carries across without a copy.
-Run one app at a time, as the section on two apps says.
+the Swift app wrote. The person's sound carried across without a copy.
 
 | File | What it holds |
 | --- | --- |
 | `config.json` | The power switch and the stored sound |
 | `storage.json` | The panel state, the layers, the presets and the Sets |
-| `autoeq-index.json` | The AutoEQ search index. The app reads the Swift app's file, or fetches INDEX.md once when it is missing |
+| `autoeq-index.json` | The AutoEQ search index. The app reads an existing file, or fetches INDEX.md once when it is missing |
 
 Both files are read at launch and written 250 ms after a change. A key this app does not know is
 kept as it was, so `autoEqIndexAt` and `hasCaptured` stay. A file that cannot be read is renamed
@@ -90,8 +87,9 @@ match. The sound file is the power switch and the sound the engine plays.
 `GOUI_SUPPORT_FOLDER` runs the app on another settings folder. The journeys use it. They never
 write the person's sound.
 
-`goui set` writes `set-requests/` in the shipped app's folder. This app does not watch that folder
-during the experiment.
+`goui set` writes `set-requests/set-request` with a request id and a Set name. The app reads it on
+its next frame, takes the file away, applies the Set and writes `set-result-<id>` with the answer.
+The command waits for that file.
 
 ## Keeping the two panels in step
 
@@ -241,10 +239,10 @@ Each step starts only when it is asked for, and ends with a commit.
 2. Thin slice. The menu bar item, one panel window, power, the status line, the three Listen
    sliders and the level, over the real engine. This step proved the thor additions the shell
    needs and ended the riskiest unknowns.
-3. Engine parity. Done, apart from the device change check. The tap, the aggregate device, the
-   listeners, the permission wait and the stall watch are in Odin against the same C API Swift
-   calls. The render is Odin, and the parity tests hold it to the C. The next output switch by
-   hand checks the listeners.
+3. Engine parity. Done. The tap, the aggregate device, the listeners, the permission wait and the
+   stall watch are in Odin against the same Core Audio API the Swift app called. The render is
+   Odin. Before the C was deleted, the parity tests held it to the C. The sample rate change by
+   hand exercised the listeners.
 4. Full panel. Done: the graph with draggable points and Q handles, the three tabs, the band
    table with the chosen band's box, A/B with Level match, the Library with a page per layer, the
    presets, the starter sounds and the Sets, the AutoEQ search over 8850 measurements, the targets
@@ -264,9 +262,10 @@ Each step starts only when it is asked for, and ends with a commit.
 
    Left: the About and Update rows of the menu. They belong to the switch step, which needs the
    bundle and its version.
-5. The switch. Only when it is asked for. This app takes the `goui.app` bundle, the LaunchAgent,
-   the installer, `goui set` and the update flow. The Swift app and `mac/web/` are deleted, and
-   the C render goes with them.
+5. The switch. Done. `mac/odin/bundle.sh` builds `goui.app`, `mac/odin/install.sh` installs it to
+   `~/Applications` with the LaunchAgent and the `goui` command, and the app answers `goui set`.
+   The Swift app, `mac/web/` and the C render are deleted. The About row shows the standard panel
+   with the bundle's version. Update opens the install page until a release of this app exists.
 
 ## Settled
 
@@ -277,21 +276,20 @@ Each step starts only when it is asked for, and ends with a commit.
   is off. The menu's Open panel item shows the panel.
 - A menu bar app's `.Panel` is borderless. It shows no title bar, no traffic lights and no square
   window shadow, so the sheet's rounded corners show what is behind them.
-- The Wide switch closes the panel and opens it again at the other width. thor cannot set an open
-  window's width, and a rebuild is instant enough. The open question is answered.
+- The Wide switch resizes the panel in place. The first try closed and reopened it, and the closed
+  window stayed a frame, so the panel sometimes vanished or kept its old size.
 - A visible accessory window draws through its display link. thor used the timer path for every
   accessory app, and that path presents nothing, so a menu bar app's panel stayed empty. The fix
   lives in the copied thor and belongs in thor's repo.
 - The panel draws as one glass sheet over the windows behind it, with the system accent on the
   controls. The accent follows the Mac, orange on this one.
-- Four journeys pass in `odin test`, and THOR_CAPTURE draws the panel with no window. The real
+- Twelve journeys pass in `odin test`, and THOR_CAPTURE draws the panel with no window. The real
   panel draws the same after the display link fix.
-- The panel has no tabs yet. Listen is the whole panel until the tabs slice.
 - The engine is Odin: the tap, the aggregate device, the permission wait and the stall watch,
   against the same C API the Swift engine calls. It plays the Mac's sound. A -10.5 dBFS tone
   showed -10.5 dB in the panel with flat bands, so the path carries the samples unchanged.
-- The render is Odin, with the C kept as a test oracle. The parity tests match at 121 frequencies
-  for all eight band kinds and play the same samples through a sound change and its fade.
+- The render is Odin. Before the C went, the parity tests matched at 121 frequencies for all
+  eight band kinds and played the same samples through a sound change and its fade.
 - The aggregate ran a 512-frame buffer at 48 kHz, about 94 callbacks a second, as the Swift
   engine did.
 - Auto preamp drives the preamp, and the Preamp row shows the value the engine plays.

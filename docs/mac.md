@@ -9,13 +9,14 @@ curl -fsSL https://raw.githubusercontent.com/wyndhamharyata/goui/main/mac/instal
 
 The user-space installer deploys `goui.app` to `~/Applications`, registers a login item, and
 launches the application without requiring administrative privileges. On initial execution, grant
-the macOS system audio recording permission. Audio is processed live in memory with zero local disk
-persistence.
+the macOS system audio recording permission. The audio is processed live in memory and never
+recorded. Only the sound settings are stored.
 
 ## Operation & Menu Bar Controls
 
-- **Interface:** Left-click the menu bar icon to toggle the main panel. Right-click to access engine
-  restart, panel reload, panel width toggles, update configurations, and active Sets.
+- **Interface:** Left-click the menu bar icon to toggle the main panel. Right-click for Turn goui
+  off, Open panel, Sets, Wide panel, Find headphone, Copy whole sound, Restart engine, Help, About
+  and Update.
 - **Sets Menu:** Select any saved Set directly from the context menu to swap active profiles
   without opening the main UI.
 - **Device Routing:** Automatically tracks changes to the default macOS system output device. To
@@ -25,9 +26,8 @@ persistence.
 
 ## Updates & CLI
 
-- **Auto-Updates:** Panel assets update automatically in the background. Engine binary updates
-  trigger a menu bar notification (**Update to …**) and re-prompt for macOS audio permissions.
-  GitHub release checks run twice daily with zero telemetry transmission.
+- **Updates:** Run the install command again to update in place. The menu's Update row opens the
+  install page. The app makes no network call for updates and sends no telemetry.
 - **Command-Line Tool:** Execute operations directly via the `goui` executable:
 
 ```bash
@@ -38,4 +38,4 @@ goui [start | stop | restart | set "name" | logs | rollback | uninstall]
 
 - Configuration state and preset files persist in `~/Library/Application Support/goui`.
 - **Documentation:** [goui.mwyndham.dev/mac](https://goui.mwyndham.dev/mac)
-- **Engine Architecture:** [`mac/engine/README.md`](../mac/engine/README.md)
+- **Engine Architecture:** [`mac/odin/PLAN.md`](../mac/odin/PLAN.md)
