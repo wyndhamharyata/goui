@@ -329,7 +329,9 @@ _apply_mouse_to_boxes :: proc() {
 _reset_hot_state :: proc() {
 	_state._hovered_key = 0
 	_state._pointer_box = nil
-	_state._is_pointer_through = true
+	// A pointer outside the window passes through nothing, so the window takes the first click once it comes in.
+	window_rect := [4]f32{0, 0, _state._window_size.x, _state._window_size.y}
+	_state._is_pointer_through = _is_inside(_state._mouse, window_rect)
 	_state._scroll_keys = {}
 	_state._cursor = .Arrow
 }

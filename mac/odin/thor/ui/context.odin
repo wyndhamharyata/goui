@@ -36,7 +36,7 @@ Context :: struct {
 	_held_key:              u64,
 	// The deepest box under the pointer, plus the keys of it and every box around it.
 	_pointer_box:           ^Box,
-	// The top box under the mouse is .Through, or no box is under it.
+	// The pointer is in the window, and the top box under it is .Through, or no box is under it.
 	_is_pointer_through:    bool,
 	_hover_chain:           [dynamic]u64,
 	_interaction:           Interaction,
