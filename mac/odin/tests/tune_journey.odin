@@ -23,7 +23,7 @@ pressing_a_band_row_chooses_it_and_shows_its_editor :: proc(t: ^testing.T) {
 	tree := headless.tree()
 
 	testing.expect(t, strings.contains(tree, "toggle \"Solo\""), tree)
-	testing.expect(t, strings.contains(tree, "button \"Delete\""), tree)
+	testing.expect(t, strings.contains(tree, "button \"Delete band\""), tree)
 	testing.expect(t, strings.contains(tree, "text \"1000 Hz\""), tree)
 
 	headless.wait(300 * time.Millisecond)

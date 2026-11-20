@@ -16,6 +16,7 @@ BAND_DB_WIDTH_PT :: 40.0
 BAND_Q_WIDTH_PT :: 36.0
 BAND_SWITCH_WIDTH_PT :: 22.0
 BAND_COLUMN_GAP_PT :: 6.0
+STEPPER_WIDTH_PT :: 128.0
 
 build_tune_tab :: proc() {
 	build_band_table_head()
@@ -381,22 +382,21 @@ build_chosen_band_box :: proc() {
 	band, ok := find_band(&config, state.chosen_band)
 	if !ok do return
 
+	// The band's row above already names it, so the editor starts at its controls.
 	if ui.col(
 		"chosen_band",
 		{
 			width = ui.fill(),
-			gap = 4,
-			padding = {10, 4, 10, 4},
-			bg = {1, 1, 1, 0.07},
+			gap = 6,
+			padding = {10, 8, 6, 8},
+			bg = {1, 1, 1, 0.04},
 			corner_radius = 8,
 		},
 	) {
-		if ui.row("chosen_head", {width = ui.fill(), align = .Center, gap = 8}) {
-			kit.text(
-				fmt.tprintf("%d %s", global_band_number(state.chosen_band.role, state.chosen_band.index), BAND_TYPE_LABELS[int(band.type)]),
-				width = ui.fill(),
-				weight = .Medium,
-			)
+		if ui.row("chosen_head", {width = ui.fill(), align = .Center, gap = 6}) {
+			build_type_select(band)
+			ui.box("", {width = ui.fill()})
+
 			is_this_solo := state.is_solo_on && state.solo_band == state.chosen_band
 			solo := kit.toggle_chip("solo_chosen", &is_this_solo, "Solo", tone = .Neutral)
 			if solo.is_changed {
@@ -405,7 +405,7 @@ build_chosen_band_box :: proc() {
 				else do state.solo_band = Band_Ref{index = -1}
 				mark_playback_changed()
 			}
-			delete := kit.button("delete_band", "Delete", size = .Small, tone = .Error, variant = .Ghost)
+			delete := kit.button("delete_band", "Delete band", "trash", tone = .Error, variant = .Ghost, size = .Small, is_label_hidden = true)
 			if delete.is_activated {
 				if state.is_solo_on && state.solo_band == state.chosen_band {
 					state.is_solo_on = false
@@ -417,8 +417,7 @@ build_chosen_band_box :: proc() {
 			}
 		}
 
-		build_type_select(band)
-		build_stepper_row("frequency", "Hz", fmt.tprintf("%.0f", band.frequency_hz), proc(direction: int) {
+		build_stepper_row("frequency", "Frequency", "Hz", fmt.tprintf("%.0f", band.frequency_hz), proc(direction: int) {
 			band, found := find_band(&config, state.chosen_band)
 			if !found do return
 			band.frequency_hz = clamp(
@@ -429,7 +428,7 @@ build_chosen_band_box :: proc() {
 			mark_sound_dirty()
 		})
 		if band_has_gain(band.type) {
-			build_stepper_row("gain", "dB", fmt.tprintf("%+.1f", band.gain_db), proc(direction: int) {
+			build_stepper_row("gain", "Gain", "dB", fmt.tprintf("%+.1f", band.gain_db), proc(direction: int) {
 				band, found := find_band(&config, state.chosen_band)
 				if !found do return
 				band.gain_db = clamp(band.gain_db + 0.5 * f64(direction), BAND_GAIN_MIN_DB, BAND_GAIN_MAX_DB)
@@ -437,7 +436,7 @@ build_chosen_band_box :: proc() {
 			})
 		}
 		if band_has_q(band.type) {
-			build_stepper_row("q", "Q", fmt.tprintf("%.2f", band.q), proc(direction: int) {
+			build_stepper_row("q", "Q", "", fmt.tprintf("%.2f", band.q), proc(direction: int) {
 				band, found := find_band(&config, state.chosen_band)
 				if !found do return
 				band.q = clamp(band.q * (1.12 if direction > 0 else 1 / 1.12), BAND_Q_MIN, BAND_Q_MAX)
@@ -462,22 +461,21 @@ build_type_select :: proc(band: ^Band) {
 	}
 }
 
-build_stepper_row :: proc(id, unit, value_text: string, on_step: proc(direction: int)) {
-	if ui.row(fmt.tprintf("step_%s", id), {width = ui.fill(), align = .Center, gap = 8}) {
-		kit.text(id, width = ui.fill())
-		ui.box(
-			"",
-			{
-				width = ui.points(78),
-				font_family = .Mono,
-				font_size = 12,
-				text_align = .End,
-			},
-			fmt.tprintf("%s %s", value_text, unit),
-		)
-		minus := kit.button(fmt.tprintf("%s_minus", id), "-", size = .Small, variant = .Outline)
-		if minus.is_activated do on_step(-1)
-		plus := kit.button(fmt.tprintf("%s_plus", id), "+", size = .Small, variant = .Outline)
-		if plus.is_activated do on_step(1)
+// One label, then the value between its two steps, as one control on the right edge.
+build_stepper_row :: proc(id, label, unit, value_text: string, on_step: proc(direction: int)) {
+	if ui.row(fmt.tprintf("step_%s", id), {width = ui.fill(), height = ui.points(24), align = .Center, gap = 8}) {
+		kit.text(label, width = ui.fill(), color = kit.with_opacity(kit.colors.base_content, 0.7))
+
+		stepper := ui.Style{width = ui.points(STEPPER_WIDTH_PT), height = ui.fill(), align = .Center, corner_radius = 6, border_color = kit.colors.line, border_width = 1}
+		if ui.row(fmt.tprintf("stepper_%s", id), stepper) {
+			minus := kit.button(fmt.tprintf("%s_minus", id), fmt.tprintf("Lower %s", label), "minus", variant = .Ghost, size = .Small, is_label_hidden = true)
+			if minus.is_activated do on_step(-1)
+
+			value := strings.trim_space(fmt.tprintf("%s %s", value_text, unit))
+			ui.box("", {width = ui.fill(), font_family = .Mono, font_size = 12, text_align = .Center}, value)
+
+			plus := kit.button(fmt.tprintf("%s_plus", id), fmt.tprintf("Raise %s", label), "plus", variant = .Ghost, size = .Small, is_label_hidden = true)
+			if plus.is_activated do on_step(1)
+		}
 	}
 }
