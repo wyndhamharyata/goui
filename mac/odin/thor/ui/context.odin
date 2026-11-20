@@ -82,7 +82,9 @@ _heap: runtime.Allocator
 
 @(init)
 _start_context :: proc "contextless" () {
-	_heap = {procedure = runtime.heap_allocator_proc}
+	_heap = {
+		procedure = runtime.heap_allocator_proc,
+	}
 	_state = &_default_context
 }
 
@@ -196,7 +198,11 @@ _find_box_by_id :: proc(id: string) -> ^Box {
 
 		if found != nil {
 			// Map order picks the match, so the caller may get either box from one frame to the next.
-			_warn(candidate, "two boxes have the id \"%s\", so a lookup by it finds either one. Give each box its own id.", id)
+			_warn(
+				candidate,
+				"two boxes have the id \"%s\", so a lookup by it finds either one. Give each box its own id.",
+				id,
+			)
 
 			return found
 		}
@@ -235,6 +241,11 @@ safe_insets :: proc() -> [4]f32 {
 }
 
 // True while a spring, fade or scroll is still moving.
+// Seconds since the previous frame, capped to keep a long pause from jumping an animation.
+frame_seconds :: proc() -> f32 {
+	return _state._frame_seconds
+}
+
 is_animating :: proc() -> bool {
 	return _state._is_animating
 }

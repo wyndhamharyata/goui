@@ -3,6 +3,7 @@ package main
 
 import "core:math"
 import "engine"
+import "thor/ui"
 
 SPECTRUM_SIZE :: 4096
 SPECTRUM_BAR_COUNT :: 128
@@ -10,17 +11,17 @@ SPECTRUM_BAR_COUNT :: 128
 SPECTRUM_FLOOR_DB :: -96.0
 // A full-scale sine reads 0 dB at its peak bin after the Hann window.
 SPECTRUM_FULL_SCALE :: f32(SPECTRUM_SIZE) / 4
-// Each frame moves this share of the way to the new reading, so the bars glide.
-// The panel runs at 30 fps, twice as slow as before, so the share doubles to keep the same glide.
-SPECTRUM_BLEND :: 0.23
+// The share of the way to the new reading in one 60 fps frame. Other frame rates scale by time,
+// so moving the pointer cannot make the bars settle faster.
+SPECTRUM_BLEND_PER_60FPS :: 0.12
 TWO_PI_F32 :: f32(6.283185307179586)
 
 Spectrum :: struct {
-	bars:      [SPECTRUM_BAR_COUNT]f32,
-	targets:   [SPECTRUM_BAR_COUNT]f32,
-	samples:   [SPECTRUM_SIZE]f32,
-	real:      [SPECTRUM_SIZE]f32,
-	imaginary: [SPECTRUM_SIZE]f32,
+	bars:       [SPECTRUM_BAR_COUNT]f32,
+	targets:    [SPECTRUM_BAR_COUNT]f32,
+	samples:    [SPECTRUM_SIZE]f32,
+	real:       [SPECTRUM_SIZE]f32,
+	imaginary:  [SPECTRUM_SIZE]f32,
 	magnitudes: [SPECTRUM_SIZE / 2]f32,
 	is_updated: bool,
 }
@@ -41,8 +42,10 @@ build_spectrum_bars :: proc() {
 
 	to_spectrum_bars(spectrum.samples[:], spectrum.targets[:])
 
+	frames_at_60fps := f64(ui.frame_seconds()) * 60
+	blend := 1 - math.pow(1 - SPECTRUM_BLEND_PER_60FPS, frames_at_60fps)
 	for bar in 0 ..< SPECTRUM_BAR_COUNT {
-		spectrum.bars[bar] += (spectrum.targets[bar] - spectrum.bars[bar]) * SPECTRUM_BLEND
+		spectrum.bars[bar] += (spectrum.targets[bar] - spectrum.bars[bar]) * f32(blend)
 	}
 
 	spectrum.is_updated = true
@@ -70,7 +73,8 @@ to_spectrum_bars :: proc(samples: []f32, bars: []f32) {
 		loudest := 0.0
 		for bin in first_bin ..= last_bin {
 			magnitude := math.sqrt(
-				spectrum.real[bin] * spectrum.real[bin] + spectrum.imaginary[bin] * spectrum.imaginary[bin],
+				spectrum.real[bin] * spectrum.real[bin] +
+				spectrum.imaginary[bin] * spectrum.imaginary[bin],
 			)
 			loudest = max(loudest, f64(magnitude))
 		}
