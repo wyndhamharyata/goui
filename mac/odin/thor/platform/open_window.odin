@@ -235,7 +235,9 @@ _make_panel_window :: proc(content_rect: NS.Rect, ns_title: ^NS.String) -> ^NS.W
 	// Borderless is a zero style mask in AppKit. A menu bar app's panel is a chrome-less sheet.
 	if _state.is_menu_bar_app do style = {.NonactivatingPanel}
 
-	ns_window := objc_send(^NS.Window, NS.Panel, "alloc")->initWithContentRect(
+	allocated := objc_send(^NS.Window, NS.Panel, "alloc")
+	if _state.is_menu_bar_app do allocated = objc_send(^NS.Window, _Key_Panel, "alloc")
+	ns_window := allocated->initWithContentRect(
 		content_rect,
 		style,
 		.Buffered,
@@ -248,7 +250,8 @@ _make_panel_window :: proc(content_rect: NS.Rect, ns_title: ^NS.String) -> ^NS.W
 	}
 	objc_send(nil, ns_window, "setFloatingPanel:", NS.BOOL(true))
 	objc_send(nil, ns_window, "setHidesOnDeactivate:", NS.BOOL(false))
-	objc_send(nil, ns_window, "setBecomesKeyOnlyIfNeeded:", NS.BOOL(true))
+	// A menu bar panel takes the keys on a click, so its text fields can be typed in.
+	objc_send(nil, ns_window, "setBecomesKeyOnlyIfNeeded:", NS.BOOL(!_state.is_menu_bar_app))
 	objc_send(nil, ns_window, "setCollectionBehavior:", PANEL_BEHAVIOR)
 
 	return ns_window
@@ -583,4 +586,15 @@ _add_key_item :: proc(menu: ^NS.Menu, title, key: string, key_code: Key) {
 	item := _add_item(menu, title, intrinsics.objc_find_selector("menuKey:"), key)
 	NS.MenuItem_setTarget(item, _state.target)
 	objc_send(nil, item, "setTag:", NS.Integer(key_code))
+}
+
+// AppKit lets a borderless window become key only when its class says it can.
+@(objc_class = "ThorKeyPanel", objc_superclass = NS.Panel, objc_implement)
+_Key_Panel :: struct {
+	using _: NS.Panel,
+}
+
+@(objc_type = _Key_Panel, objc_implement, objc_name = "canBecomeKeyWindow")
+_Key_Panel_canBecomeKeyWindow :: proc "c" (self: ^_Key_Panel) -> NS.BOOL {
+	return true
 }

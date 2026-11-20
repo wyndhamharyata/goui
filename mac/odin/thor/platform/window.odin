@@ -142,6 +142,8 @@ bring_to_front :: proc(window: ^Native_Window) {
 
 	if window.kind == .Panel {
 		objc_send(nil, window.ns_window, "orderFrontRegardless")
+		// A menu bar panel takes the keys as it opens, so its text fields take typing at once.
+		if _state.is_menu_bar_app do objc_send(nil, window.ns_window, "makeKeyWindow")
 		return
 	}
 
