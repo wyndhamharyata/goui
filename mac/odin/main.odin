@@ -164,10 +164,14 @@ frame :: proc() {
 
 	poll_set_request()
 
-	build_spectrum_bars()
-	tick_panel_width()
-	build_panel()
-	plot_state.hovered_layer, plot_state.hovered_layer_next = plot_state.hovered_layer_next, -1
+	// A hidden panel still takes frames for the icon, menus and settings, but has no picture to build.
+	is_panel_open := app.is_window_open(app.MAIN_WINDOW)
+	if is_panel_open {
+		build_spectrum_bars()
+		tick_panel_width()
+		build_panel()
+		plot_state.hovered_layer, plot_state.hovered_layer_next = plot_state.hovered_layer_next, -1
+	}
 
 	if state.is_sound_dirty {
 		state.is_sound_dirty = false
@@ -178,7 +182,6 @@ frame :: proc() {
 	save_pending_state()
 
 	// A frame timed 16 ms after the last one waits for a refresh too, so the panel asks for every refresh.
-	is_panel_open := app.is_window_open(app.MAIN_WINDOW)
 	if is_panel_open && !platform.is_headless() {
 		ui.request_frame()
 	} else if is_panel_open {
