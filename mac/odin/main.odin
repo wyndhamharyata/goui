@@ -184,6 +184,7 @@ frame :: proc() {
 
 	build_spectrum_bars()
 	build_panel()
+	plot_state.hovered_layer, plot_state.hovered_layer_next = plot_state.hovered_layer_next, -1
 
 	// The sheet walks to its wanted width, and the clicks beside it go to the windows below.
 	tick_panel_resize()

@@ -101,6 +101,7 @@ build_layer_table :: proc(role: Layer_Role) {
 			corner_radius = 6,
 		},
 	) {
+		mark_layer_hover(ui.current_parent(), role)
 		if ui.row(
 			fmt.tprintf("layer_row_%d", int(role)),
 			{width = ui.fill(), height = ui.points(30), align = .Center, gap = 8, padding = {6, 0, 6, 0}},

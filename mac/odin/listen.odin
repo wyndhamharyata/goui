@@ -70,6 +70,7 @@ build_layer_chain_row :: proc(role: Layer_Role) {
 		fmt.tprintf("chain_%d", int(role)),
 		{width = ui.fill(), height = ui.points(26), align = .Center, gap = 10, padding = {0, 0, 0, 0}},
 	) {
+		mark_layer_hover(ui.current_parent(), role)
 		kit.text(label, width = ui.points(SLIDER_LABEL_WIDTH_PT), weight = .Medium)
 
 		// The first option is the layer's own sound, so an unsaved layer still shows its name.

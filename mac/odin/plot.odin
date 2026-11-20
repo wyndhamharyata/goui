@@ -48,6 +48,9 @@ plot_state: struct {
 	menu_ref:      Band_Ref,
 	is_menu_open:  bool,
 	menu_anchor:   [2]f32,
+	// The layer under the pointer in Listen or Tune, which the graph draws stronger. -1 is none.
+	hovered_layer: int,
+	hovered_layer_next: int,
 }
 
 Plot_Paint :: struct {
@@ -389,9 +392,13 @@ draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
 	for role in LAYER_ROLES {
 		if !paint.has_layer_curve[int(role)] do continue
 
-		// The same colour as the layer's wash on the Tune tab, at full strength.
+		// The same colour as the layer's wash on the Tune tab. The hovered layer draws stronger.
 		color := kit.with_opacity(LAYER_TINTS[int(role)], opacity)
-		draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 2, color, {5, 3})
+		if plot_state.hovered_layer == int(role) {
+			draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 2.5, color, {6, 3})
+		} else {
+			draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 1.5, color, {2, 5})
+		}
 	}
 
 	if paint.is_curve_grey {
@@ -698,4 +705,9 @@ band_type_color :: proc(kind: engine.Band_Type) -> [4]f32 {
 	}
 
 	return {1, 1, 1, 1}
+}
+
+// Call it with a layer's row or group: while the pointer is over it, the graph draws that layer stronger.
+mark_layer_hover :: proc(box: ^ui.Box, role: Layer_Role) {
+	if ui.signal(box).is_hovered do plot_state.hovered_layer_next = int(role)
 }
