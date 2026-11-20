@@ -46,6 +46,7 @@ Library_Action :: enum {
 Library_State :: struct {
 	page:             string,
 	open_set_name:    string,
+	open_autoeq_name: string,
 	is_naming_preset: bool,
 	is_naming_set:    bool,
 	naming_role:      Layer_Role,

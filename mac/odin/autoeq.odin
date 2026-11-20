@@ -188,13 +188,14 @@ percent_encode :: proc(text: string, allocator := context.temp_allocator) -> str
 	return strings.to_string(builder)
 }
 
-to_measurement_text :: proc(item: ^AutoEq_Item) -> string {
+// has_target adds the measurement's first target. The results leave it to the target picker.
+to_measurement_text :: proc(item: ^AutoEq_Item, has_target := true) -> string {
 	parts := make([dynamic]string, 0, 5, context.temp_allocator)
 	if item.source != "" do append(&parts, item.source)
 	if item.form != "" do append(&parts, item.form)
 	if item.rig != "" do append(&parts, item.rig)
 
-	if target_set, ok := find_target_set(item); ok && len(target_set.labels) > 0 do append(&parts, target_set.labels[0])
+	if target_set, ok := find_target_set(item); ok && has_target && len(target_set.labels) > 0 do append(&parts, target_set.labels[0])
 
 	return strings.join(parts[:], " · ", context.temp_allocator)
 }
@@ -446,6 +447,7 @@ find_autoeq_matches :: proc(query: string, limit := AUTOEQ_MAX_RESULTS) -> []int
 	return matches[:]
 }
 
+// One tree row per headphone, which plays AutoEQ's pick. Its chevron opens the other measurements.
 build_autoeq_results :: proc(query: string) {
 	matches := find_autoeq_matches(query)
 	if len(matches) == 0 {
@@ -453,27 +455,61 @@ build_autoeq_results :: proc(query: string) {
 		return
 	}
 
-	last_name := ""
+	// The first headphone opens until another is opened, so its measurements show at once.
+	is_open_listed := false
 	for index in matches {
-		item := &autoeq_items[index]
+		if autoeq_items[index].name == library.open_autoeq_name do is_open_listed = true
+	}
+	if !is_open_listed do library.open_autoeq_name = autoeq_items[matches[0]].name
 
-		if item.name != last_name {
-			if ui.row("autoeq_group", {width = ui.fill(), height = ui.points(28), align = .Center, padding = {12, 0, 12, 0}}) {
-				kit.text(item.name, font_size = 11, weight = .Semibold, color = kit.with_opacity(kit.colors.base_content, 0.7))
-			}
-			last_name = item.name
+	if ui.col("autoeq_rows", {width = ui.fill(), gap = 2, padding = {4, 6, 4, 6}, bg = {1, 1, 1, 0.05}, corner_radius = 8}) {
+		start := 0
+		for start < len(matches) {
+			end := start + 1
+			for end < len(matches) && autoeq_items[matches[end]].name == autoeq_items[matches[start]].name do end += 1
+
+			build_autoeq_headphone(matches[start:end])
+			start = end
 		}
+	}
+}
 
+build_autoeq_headphone :: proc(indexes: []int) {
+	first := &autoeq_items[indexes[0]]
+	pick := first
+	for index in indexes {
+		if autoeq_items[index].is_pick do pick = &autoeq_items[index]
+	}
+
+	id := fmt.tprintf("autoeq_head_%d", indexes[0])
+	is_open := library.open_autoeq_name == first.name
+	was_open := is_open
+	has_choice := len(indexes) > 1
+	muted := kit.with_opacity(kit.colors.base_content, 0.55)
+
+	library.row_pick = ""
+	expanded: ^bool = &is_open if has_choice else nil
+	if kit.tree_row(id, &library.row_pick, first.name, 0, expanded, is_label_hidden = true) {
+		kit.text(first.name, width = ui.fill(), weight = .Medium)
+		count_text := fmt.tprintf("%d", len(indexes)) if has_choice else to_measurement_text(first, false)
+		kit.text(count_text, muted, font_size = 12, width = {})
+
+		if library.row_pick == id do start_autoeq_fetch(pick, "")
+	}
+
+	if is_open != was_open do library.open_autoeq_name = first.name if is_open else ""
+	if !is_open || !has_choice do return
+
+	for index in indexes {
+		item := &autoeq_items[index]
 		row_id := fmt.tprintf("autoeq_%d", index)
 		library.row_pick = ""
 
-		if kit.list_row(row_id, &library.row_pick, to_measurement_text(item), is_label_hidden = true, style = {height = ui.points(30)}) {
-			is_picked := library.row_pick == row_id
-
-			kit.text(to_measurement_text(item), width = ui.fill())
+		if kit.tree_leaf(row_id, &library.row_pick, to_measurement_text(item, false), 1, is_label_hidden = true) {
+			kit.text(to_measurement_text(item, false), muted, font_size = 12, width = ui.fill())
 			if item.is_pick do kit.badge("AutoEQ's pick", size = .Small)
 
-			if is_picked do start_autoeq_fetch(item, "")
+			if library.row_pick == row_id do start_autoeq_fetch(item, "")
 		}
 	}
 }
