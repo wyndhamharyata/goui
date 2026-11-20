@@ -48,7 +48,7 @@ plot_state: struct {
 	menu_ref:      Band_Ref,
 	is_menu_open:  bool,
 	menu_anchor:   [2]f32,
-	// The layer under the pointer in Listen or Tune, which the graph draws stronger. -1 is none.
+	// The layer under the pointer in Listen, Tune or on a graph point, which the graph draws stronger. -1 is none.
 	hovered_layer: int,
 	hovered_layer_next: int,
 }
@@ -103,6 +103,7 @@ handle_plot_input :: proc(plot: ^ui.Box) {
 	pointer_hz := to_pointer_hz(pointer.x, rect, ZOOM_RANGES_HZ[int(plot_state.zoom)])
 	pointer_db := to_pointer_db(pointer.y, rect)
 	hit, has_hit := find_point_at(pointer, rect)
+	if signal.is_hovered && has_hit do plot_state.hovered_layer_next = int(hit.role)
 
 	if signal.is_activated && !state.is_plot_dragging {
 		if has_hit {
@@ -392,8 +393,9 @@ draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
 	for role in LAYER_ROLES {
 		if !paint.has_layer_curve[int(role)] do continue
 
-		// The same colour as the layer's wash on the Tune tab. The hovered layer draws stronger.
-		color := kit.with_opacity(LAYER_TINTS[int(role)], opacity)
+		// The same colour as the layer's wash on the Tune tab. The hovered layer draws stronger and the rest fade.
+		is_dimmed := plot_state.hovered_layer >= 0 && plot_state.hovered_layer != int(role)
+		color := kit.with_opacity(LAYER_TINTS[int(role)], (0.3 if is_dimmed else 1) * opacity)
 		if plot_state.hovered_layer == int(role) {
 			draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 2.5, color, {6, 3})
 		} else {
