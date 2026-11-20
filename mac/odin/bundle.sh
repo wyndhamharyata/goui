@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 
-./build.sh
+./build.sh -o:speed -use-separate-modules
 
 app=build/goui.app
 rm -rf "$app"
