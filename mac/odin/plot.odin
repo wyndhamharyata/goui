@@ -257,8 +257,8 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 
 			number_opacity: f32 = 1
 			if !slot.layer.on || !band.on do number_opacity = 0.45
-			if is_layer_dimmed(role) do number_opacity *= LAYER_DIM_OPACITY
 			number_color := kit.with_opacity(kit.colors.base_content, number_opacity)
+			if is_layer_dimmed(role) do number_color = kit.with_opacity(to_dimmed(kit.colors.base_content), number_opacity)
 
 			ui.box(
 				"",
@@ -400,7 +400,8 @@ draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
 		if !paint.has_layer_curve[int(role)] do continue
 
 		// The same colour as the layer's wash on the Tune tab. The hovered layer draws stronger and the rest fade.
-		color := kit.with_opacity(LAYER_TINTS[int(role)], (LAYER_DIM_OPACITY if is_layer_dimmed(role) else 1) * opacity)
+		tint := to_dimmed(LAYER_TINTS[int(role)]) if is_layer_dimmed(role) else LAYER_TINTS[int(role)]
+		color := kit.with_opacity(tint, opacity)
 		if plot_state.hovered_layer == int(role) {
 			draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 2.5, color, {6, 3})
 		} else {
@@ -453,7 +454,6 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 
 		point_opacity := opacity
 		if !slot.layer.on do point_opacity *= 0.45
-		if is_layer_dimmed(role) do point_opacity *= LAYER_DIM_OPACITY
 
 		for band, index in slot.layer.bands {
 			radius := ui.to_px(PLOT_POINT_RADIUS_PT)
@@ -462,6 +462,7 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 			ref := Band_Ref{role, index}
 			is_chosen := ref == state.chosen_band
 			type_color := band_type_color(band.type)
+			if is_layer_dimmed(role) do type_color = to_dimmed(type_color)
 			ring := {1, 1, 1, 0.9 * opacity} if is_chosen else kit.with_opacity(type_color, 0.95 * opacity)
 			band_opacity := point_opacity if band.on else point_opacity * 0.45
 			if state.is_plot_dragging && !is_chosen do band_opacity *= 0.35
@@ -720,8 +721,16 @@ mark_layer_hover :: proc(box: ^ui.Box, role: Layer_Role) {
 	if ui.signal(box).is_hovered do plot_state.hovered_layer_next = int(role)
 }
 
-LAYER_DIM_OPACITY :: 0.25
+// A faded layer mixes its colours this far toward the plot's dark, so it stays solid instead of see-through.
+LAYER_DIM_SHARE :: 0.72
+PLOT_DIM_COLOR := [4]f32{0.16, 0.16, 0.17, 1}
 LAYER_CURVE_HIT_PT :: 6.0
+
+to_dimmed :: proc(color: [4]f32) -> [4]f32 {
+	mixed := color + (PLOT_DIM_COLOR - color) * LAYER_DIM_SHARE
+
+	return {mixed.r, mixed.g, mixed.b, color.a}
+}
 
 // While one layer is hovered, the others fade: their curves, points and numbers.
 is_layer_dimmed :: proc(role: Layer_Role) -> bool {
