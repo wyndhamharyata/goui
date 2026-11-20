@@ -280,7 +280,7 @@ build_wide_pane :: proc(id, title: string, build: proc(), width_pt, share: f32) 
 			height = ui.fill(),
 			gap = 2 * share,
 			flags = {.Scroll, .Clip},
-			padding = {12, 0, 16, 16},
+			padding = {12 * share, 0, 16 * share, 16 * share},
 		},
 	)
 	if ui.scope(pane) {
