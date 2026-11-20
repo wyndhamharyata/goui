@@ -196,9 +196,10 @@ frame :: proc() {
 	tick_autoeq_fetch()
 	save_pending_state()
 
-	// The panel draws at the frame rate while it shows, so the meters and the spectrum read smooth.
-	// Closed, only the engine's watch needs a frame now and then.
-	if state.is_panel_open {
+	// A frame timed 16 ms after the last one waits for a refresh too, so the panel asks for every refresh.
+	if state.is_panel_open && !platform.is_headless() {
+		ui.request_frame()
+	} else if state.is_panel_open {
 		ui.request_frame_after(16 * time.Millisecond)
 	} else if state.is_power_on {
 		ui.request_frame_after(100 * time.Millisecond)
@@ -257,7 +258,7 @@ tick_panel_resize :: proc() {
 	state.panel_width_pt = next
 	if share >= 1 do state.resize_to = 0
 
-	ui.request_frame_after(16 * time.Millisecond)
+	ui.request_frame()
 }
 
 to_panel_config :: proc() -> app.Config {
