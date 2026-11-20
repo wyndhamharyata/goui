@@ -40,8 +40,19 @@ the_power_switch_turns_goui_off_and_the_status_line_says_so :: proc(t: ^testing.
 	open_panel()
 	defer close_panel()
 
+	goui.add_band(&goui.config, .Headphone, goui.new_band(1000, 6))
+	goui.mark_sound_dirty()
+	headless.settle()
+	testing.expect(t, goui.audio_engine.sound.enabled, "the engine did not play the EQ before the switch")
+
 	headless.click("power")
+	headless.settle()
 	testing.expect(t, strings.contains(headless.tree(), "text \"goui is off\""), headless.tree())
+	testing.expect(t, !goui.audio_engine.sound.enabled, "the engine still plays the EQ after the switch")
+
+	headless.click("power")
+	headless.settle()
+	testing.expect(t, goui.audio_engine.sound.enabled, "the engine did not play the EQ again")
 }
 
 @(test)

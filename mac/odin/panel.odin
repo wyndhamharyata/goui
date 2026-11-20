@@ -69,8 +69,10 @@ build_header :: proc() {
 			padding = {12, 0, 12, 0},
 		},
 	) {
-		power := kit.toggle("power", &state.is_power_on, "Power", is_label_hidden = true)
-		if power.is_changed do set_power(state.is_power_on)
+		// The switch flips a copy: set_power acts only on a change from the state it finds.
+		is_on := state.is_power_on
+		power := kit.toggle("power", &is_on, "Power", is_label_hidden = true)
+		if power.is_changed do set_power(is_on)
 		kit.text(to_status_text(), kit.with_opacity(kit.colors.base_content, 0.7))
 		build_level()
 	}
