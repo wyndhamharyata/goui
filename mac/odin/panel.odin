@@ -45,7 +45,7 @@ build_sheet :: proc() {
 		}
 
 		if is_wide_layout() {
-			kit.divider()
+			build_wide_top()
 			build_wide_columns()
 		} else {
 			build_tab_row()
@@ -159,17 +159,21 @@ build_zoom_row :: proc() {
 	}
 }
 
-// The three columns need the room; while the window walks to it, the one pane holds.
+// The columns show as soon as the sheet leaves the narrow width, so they walk with it.
 is_wide_layout :: proc() -> bool {
-	return read_panel_width() >= PANEL_WIDE_WIDTH_PT - 1
+	return to_wide_share() > 0
 }
 
-// The plot grows with the window, so the columns appear at the height they keep.
-to_plot_height :: proc() -> f32 {
+// How far the sheet is from the narrow width to the wide one, from 0 to 1.
+to_wide_share :: proc() -> f32 {
 	width := read_panel_width()
-	share := clamp((width - PANEL_NARROW_WIDTH_PT) / (PANEL_WIDE_WIDTH_PT - PANEL_NARROW_WIDTH_PT), 0, 1)
 
-	return PLOT_HEIGHT_NARROW_PT + (PLOT_HEIGHT_WIDE_PT - PLOT_HEIGHT_NARROW_PT) * share
+	return clamp((width - PANEL_NARROW_WIDTH_PT) / (PANEL_WIDE_WIDTH_PT - PANEL_NARROW_WIDTH_PT), 0, 1)
+}
+
+// The plot grows with the sheet, so the columns appear at the height they keep.
+to_plot_height :: proc() -> f32 {
+	return PLOT_HEIGHT_NARROW_PT + (PLOT_HEIGHT_WIDE_PT - PLOT_HEIGHT_NARROW_PT) * to_wide_share()
 }
 
 build_tab_content :: proc() {
@@ -200,35 +204,89 @@ build_tab_content :: proc() {
 	}
 }
 
-build_wide_columns :: proc() {
-	if ui.row("wide_columns", {width = ui.fill(), height = ui.fill(), gap = 0, padding = {12, 0, 12, 0}}) {
-		build_wide_pane("listen", "Listen", build_listen_tab, 1)
-		build_pane_divider()
-		build_wide_pane("tune", "Tune", build_tune_tab, 1)
-		build_pane_divider()
-		build_wide_pane("library", "Library", build_library_tab, 1.2)
+// The wide columns' share of the room, after the insets and the two dividers.
+WIDE_COLUMN_WEIGHTS := [3]f32{1, 1, 1.2}
+WIDE_INSET_PT :: 12.0
+TAB_ROW_HEIGHT_PT :: 34.0
+
+// The columns' widths while the sheet walks: the open one goes from the narrow width to its own.
+to_wide_column_widths :: proc(share: f32) -> (widths: [3]f32, open_left_pt: f32) {
+	room_pt := f32(PANEL_WIDE_WIDTH_PT) - (2 * WIDE_INSET_PT) - 2
+	narrow_room_pt := f32(PANEL_NARROW_WIDTH_PT) - (2 * WIDE_INSET_PT)
+	open_index := read_tab_index()
+	weight_sum := WIDE_COLUMN_WEIGHTS[0] + WIDE_COLUMN_WEIGHTS[1] + WIDE_COLUMN_WEIGHTS[2]
+
+	for weight, index in WIDE_COLUMN_WEIGHTS do widths[index] = room_pt * weight / weight_sum
+	for index in 0 ..< open_index do open_left_pt += widths[index] + 1
+	widths[open_index] = narrow_room_pt + (widths[open_index] - narrow_room_pt) * share
+
+	return
+}
+
+// The tabs fold into the line above the columns as the sheet widens, and ride along with the open column.
+build_wide_top :: proc() {
+	share := to_wide_share()
+	_, open_left_pt := to_wide_column_widths(share)
+	height_pt := TAB_ROW_HEIGHT_PT + (1 - TAB_ROW_HEIGHT_PT) * share
+
+	top := ui.box("wide_top", {axis = .Y, width = ui.fill(), height = ui.points(height_pt), justify = .End, flags = {.Clip}})
+	if ui.scope(top) {
+		if share < 1 {
+			build_tab_row({width = ui.points(PANEL_NARROW_WIDTH_PT), pos = {open_left_pt * share, 0}, fade = share, flags = {.Floating}})
+		}
+		kit.divider({fade = 1 - share})
 	}
+}
+
+// While the sheet walks, the open tab's column slides to its place and the others come in beside it.
+build_wide_columns :: proc() {
+	share := to_wide_share()
+	widths, open_left_pt := to_wide_column_widths(share)
+	row_width_pt := (2 * WIDE_INSET_PT) + 2 + widths[0] + widths[1] + widths[2]
+	slide_pt := -open_left_pt * (1 - share)
+
+	style := ui.Style{width = ui.points(row_width_pt), height = ui.fill(), padding = {WIDE_INSET_PT, 0, WIDE_INSET_PT, 0}, pos = {slide_pt, 0}}
+	clip := ui.box("wide_clip", {width = ui.fill(), height = ui.fill(), flags = {.Clip}})
+	if ui.scope(clip) {
+		if ui.row("wide_columns", style) {
+			build_wide_pane("listen", "Listen", build_listen_tab, widths[0], share)
+			build_pane_divider()
+			build_wide_pane("tune", "Tune", build_tune_tab, widths[1], share)
+			build_pane_divider()
+			build_wide_pane("library", "Library", build_library_tab, widths[2], share)
+		}
+	}
+}
+
+read_tab_index :: proc() -> int {
+	for id, index in TAB_IDS {
+		if id == state.tab do return index
+	}
+
+	return 0
 }
 
 build_pane_divider :: proc() {
 	kit.divider({width = ui.points(1), height = ui.fill()})
 }
 
-build_wide_pane :: proc(id, title: string, build: proc(), weight: f32) {
+// Each column's head grows in with the sheet, so the open column starts where the tab content was.
+build_wide_pane :: proc(id, title: string, build: proc(), width_pt, share: f32) {
 	pane := ui.box(
 		fmt.tprintf("pane_%s", id),
 		{
 			axis = .Y,
-			width = ui.fill(weight),
+			width = ui.points(width_pt),
 			height = ui.fill(),
-			gap = 2,
+			gap = 2 * share,
 			flags = {.Scroll, .Clip},
 			padding = {12, 0, 16, 16},
 		},
 	)
 	if ui.scope(pane) {
 		ui.current_parent().label = fmt.tprintf("%s column", title)
-		if ui.row(fmt.tprintf("pane_head_%s", id), {width = ui.fill(), height = ui.points(20), align = .Center}) {
+		head_style := ui.Style{width = ui.fill(), height = ui.points(20 * share), align = .Center, fade = 1 - share, flags = {.Clip}}
+		if ui.row(fmt.tprintf("pane_head_%s", id), head_style) {
 			kit.text(title, weight = .Semibold)
 		}
 
@@ -260,8 +318,9 @@ build_scrollbar :: proc(scroller: ^ui.Box) {
 	)
 }
 
-build_tab_row :: proc() {
-	tab_row := ui.box("tab_row", {width = ui.fill(), height = ui.points(34), padding = {12, 0, 12, 0}})
+build_tab_row :: proc(style: ui.Style = {}) {
+	look := ui.Style{width = ui.fill(), height = ui.points(TAB_ROW_HEIGHT_PT), padding = {12, 0, 12, 0}}
+	tab_row := ui.box("tab_row", ui.merge(look, style))
 	if ui.scope(tab_row) {
 		tab := state.tab
 		options := make([]kit.Option, 3, context.temp_allocator)
