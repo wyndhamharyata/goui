@@ -389,8 +389,9 @@ draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
 	for role in LAYER_ROLES {
 		if !paint.has_layer_curve[int(role)] do continue
 
-		color := kit.with_opacity(layer_color(role), 0.85 * opacity)
-		draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 1.5, color, {4, 3})
+		// The same colour as the layer's wash on the Tune tab, at full strength.
+		color := kit.with_opacity(LAYER_TINTS[int(role)], opacity)
+		draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 2, color, {5, 3})
 	}
 
 	if paint.is_curve_grey {
