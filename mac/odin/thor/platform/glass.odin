@@ -131,6 +131,12 @@ _fit_glass_views :: proc(state: ^_Window_Glass, count: int) {
 _place_glass_view :: proc(view: ^NS.View, area: Glass_Area, height: f64) {
 	objc_send(nil, view, "setFrame:", _to_appkit_rect(area.rect, height))
 	objc_send(nil, view, "setCornerRadius:", NS.Float(area.corner_radius))
+	// The glass shadow spills past the view, and a window edge cuts it square, so the view clips to its own corners.
+	objc_send(nil, view, "setWantsLayer:", NS.BOOL(true))
+	objc_send(nil, view, "setClipsToBounds:", NS.BOOL(true))
+	layer := objc_send(^CA_Layer, view, "layer")
+	objc_send(nil, layer, "setCornerRadius:", NS.Float(area.corner_radius))
+	objc_send(nil, layer, "setMasksToBounds:", NS.BOOL(true))
 
 	style: NS.Integer
 	if area.glass == .Clear do style = 1
