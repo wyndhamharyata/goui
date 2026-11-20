@@ -192,7 +192,8 @@ _request_frame_of :: proc "contextless" (window: ^Native_Window) {
 	}
 
 	frame_seconds := _COVERED_FRAME_SECONDS
-	if _state.is_accessory do frame_seconds = _FRAME_SECONDS
+	// A hidden status panel reads its icon's clicks, so its frame comes at once, not a second later.
+	if _state.is_accessory || window.is_hidden do frame_seconds = _FRAME_SECONDS
 
 	window._frame_timer = _start_timer(
 		window._target,
