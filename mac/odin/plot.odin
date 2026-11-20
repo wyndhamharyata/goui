@@ -463,31 +463,16 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 			is_chosen := ref == state.chosen_band
 			type_color := band_type_color(band.type)
 			if is_layer_dimmed(role) do type_color = to_dimmed(type_color)
-			ring := {1, 1, 1, 0.9 * opacity} if is_chosen else kit.with_opacity(type_color, 0.95 * opacity)
+			ring := [4]f32{1, 1, 1, 1} if is_chosen else type_color
 			band_opacity := point_opacity if band.on else point_opacity * 0.45
 			if state.is_plot_dragging && !is_chosen do band_opacity *= 0.35
 
+			// A dark disc with a ring in the type colour, so the number reads over the curve and the spectrum.
 			render.push(
 				{
 					rect = {x - radius, y - radius, x + radius, y + radius},
-					color = kit.with_opacity(type_color, 0.35 * band_opacity),
-					corner_radius = {radius, radius, radius, radius},
-					clip = clip_px,
-				},
-			)
-			render.push(
-				{
-					rect = {x - radius + 1, y - radius + 1, x + radius - 1, y + radius - 1},
-					color = kit.with_opacity(type_color, band_opacity),
-					corner_radius = {radius, radius, radius, radius},
-					clip = clip_px,
-				},
-			)
-			render.push(
-				{
-					rect = {x - radius, y - radius, x + radius, y + radius},
-					color = {0, 0, 0, 0},
-					border_color = ring,
+					color = kit.with_opacity(PLOT_POINT_FILL, band_opacity),
+					border_color = kit.with_opacity(ring, band_opacity),
 					border_width = ui.to_px(1.5),
 					corner_radius = {radius, radius, radius, radius},
 					clip = clip_px,
@@ -724,6 +709,7 @@ mark_layer_hover :: proc(box: ^ui.Box, role: Layer_Role) {
 // A faded layer mixes its colours this far toward the plot's dark, so it stays solid instead of see-through.
 LAYER_DIM_SHARE :: 0.72
 PLOT_DIM_COLOR := [4]f32{0.16, 0.16, 0.17, 1}
+PLOT_POINT_FILL := [4]f32{0.09, 0.09, 0.1, 1}
 LAYER_CURVE_HIT_PT :: 6.0
 
 to_dimmed :: proc(color: [4]f32) -> [4]f32 {
