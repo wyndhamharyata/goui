@@ -205,12 +205,11 @@ frame :: proc() {
 	tick_autoeq_fetch()
 	save_pending_state()
 
-	// The spectrum is the only thing that changes each frame. Half a refresh rate keeps it smooth
-	// without redrawing the sheet and running an FFT sixty times a second.
+	// The panel draws at the screen's rate. The spectrum samples on its own clock and interpolates.
 	if is_panel_open && !platform.is_headless() {
-		ui.request_frame_after(33 * time.Millisecond)
+		ui.request_frame()
 	} else if is_panel_open {
-		ui.request_frame_after(33 * time.Millisecond)
+		ui.request_frame_after(16 * time.Millisecond)
 	} else if state.is_power_on {
 		ui.request_frame_after(100 * time.Millisecond)
 	}

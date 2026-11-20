@@ -11,7 +11,7 @@ import "thor/ui"
 PLOT_LABEL_GUTTER_PT :: 22.0
 PLOT_MIN_DB :: -15.0
 PLOT_MAX_DB :: 15.0
-PLOT_CURVE_POINT_COUNT :: 1536
+PLOT_CURVE_POINT_COUNT :: 384
 // The spectrum fill, as --spectrum holds it in the extension's stylesheet.
 PLOT_SPECTRUM_TINT :: [4]f32{160.0 / 255.0, 170.0 / 255.0, 200.0 / 255.0, 1.0}
 PLOT_CURVE_THICKNESS_PT :: 2.0
