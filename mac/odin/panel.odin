@@ -17,14 +17,14 @@ TAB_IDS := [3]string{"listen", "tune", "library"}
 TAB_LABELS := [3]string{"Listen", "Tune", "Library"}
 
 // The window keeps the wide size. A click beside a narrower sheet goes to the window below.
-build_panel :: proc() {
+build_panel :: proc(is_visible: bool) {
 	if ui.row("panel_slot", {width = ui.fill(), height = ui.fill()}) {
 		ui.box("beside", {width = ui.fill(), height = ui.fill(), pointer = .Through})
-		if ui.col("sheet_slot", {width = ui.points(read_panel_width()), height = ui.fill()}) do build_sheet()
+		if ui.col("sheet_slot", {width = ui.points(read_panel_width()), height = ui.fill()}) do build_sheet(is_visible)
 	}
 }
 
-build_sheet :: proc() {
+build_sheet :: proc(is_visible: bool) {
 	if ui.col(
 		"panel",
 		{
@@ -38,25 +38,35 @@ build_sheet :: proc() {
 			shadows = {{color = {1, 1, 1, 0.45}, offset = {0, 1}, blur = 0, is_inset = true}},
 		},
 	) {
-		build_header()
-		build_zoom_row()
+		// Hidden frames still build the glass box, so the window shows the narrow sheet at once.
+		if is_visible {
+			build_header()
+			build_zoom_row()
 
-		area := ui.box("plot_area", {width = ui.fill(), height = ui.points(to_plot_height()), padding = {12, 0, 12, 0}})
-		if ui.scope(area) {
-			build_plot()
+			area := ui.box(
+				"plot_area",
+				{
+					width = ui.fill(),
+					height = ui.points(to_plot_height()),
+					padding = {12, 0, 12, 0},
+				},
+			)
+			if ui.scope(area) {
+				build_plot()
+			}
+
+			if is_wide_layout() {
+				build_wide_top()
+				build_wide_columns()
+			} else {
+				build_tab_row()
+				build_tab_content()
+			}
+
+			kit.divider()
+			build_footer()
+			kit.toast()
 		}
-
-		if is_wide_layout() {
-			build_wide_top()
-			build_wide_columns()
-		} else {
-			build_tab_row()
-			build_tab_content()
-		}
-
-		kit.divider()
-		build_footer()
-		kit.toast()
 	}
 }
 
@@ -144,15 +154,21 @@ build_level :: proc() {
 			"clip_light",
 			{width = ui.points(7), height = ui.points(7), corner_radius = 3.5, bg = clip_color},
 		)
-		clip.label = "Clip" 
+		clip.label = "Clip"
 	}
 }
 
 build_zoom_row :: proc() {
-	if ui.row("zoom_row", {width = ui.fill(), align = .Center, justify = .End, padding = {12, 0, 12, 0}}) {
+	if ui.row(
+		"zoom_row",
+		{width = ui.fill(), align = .Center, justify = .End, padding = {12, 0, 12, 0}},
+	) {
 		zoom_id := ZOOM_IDS[int(plot_state.zoom)]
 		options := make([]kit.Option, 4, context.temp_allocator)
-		for label, index in ZOOM_LABELS do options[index] = {id = ZOOM_IDS[index], label = label}
+		for label, index in ZOOM_LABELS do options[index] = {
+			id    = ZOOM_IDS[index],
+			label = label,
+		}
 		zoom_signal := kit.segmented("zoom", &zoom_id, options[:], size = .Small)
 		zoom_signal.box.label = "Zoom"
 		if zoom_signal.is_changed {
@@ -172,7 +188,11 @@ is_wide_layout :: proc() -> bool {
 to_wide_share :: proc() -> f32 {
 	width := read_panel_width()
 
-	return clamp((width - PANEL_NARROW_WIDTH_PT) / (PANEL_WIDE_WIDTH_PT - PANEL_NARROW_WIDTH_PT), 0, 1)
+	return clamp(
+		(width - PANEL_NARROW_WIDTH_PT) / (PANEL_WIDE_WIDTH_PT - PANEL_NARROW_WIDTH_PT),
+		0,
+		1,
+	)
 }
 
 // The plot grows with the sheet, so the columns appear at the height they keep.
@@ -233,10 +253,26 @@ build_wide_top :: proc() {
 	_, open_left_pt := to_wide_column_widths(share)
 	height_pt := TAB_ROW_HEIGHT_PT + (1 - TAB_ROW_HEIGHT_PT) * share
 
-	top := ui.box("wide_top", {axis = .Y, width = ui.fill(), height = ui.points(height_pt), justify = .End, flags = {.Clip}})
+	top := ui.box(
+		"wide_top",
+		{
+			axis = .Y,
+			width = ui.fill(),
+			height = ui.points(height_pt),
+			justify = .End,
+			flags = {.Clip},
+		},
+	)
 	if ui.scope(top) {
 		if share < 1 {
-			build_tab_row({width = ui.points(PANEL_NARROW_WIDTH_PT), pos = {open_left_pt * share, 0}, fade = share, flags = {.Floating}})
+			build_tab_row(
+				{
+					width = ui.points(PANEL_NARROW_WIDTH_PT),
+					pos = {open_left_pt * share, 0},
+					fade = share,
+					flags = {.Floating},
+				},
+			)
 		}
 		kit.divider({fade = 1 - share})
 	}
@@ -249,7 +285,12 @@ build_wide_columns :: proc() {
 	row_width_pt := (2 * WIDE_INSET_PT) + 2 + widths[0] + widths[1] + widths[2]
 	slide_pt := -open_left_pt * (1 - share)
 
-	style := ui.Style{width = ui.points(row_width_pt), height = ui.fill(), padding = {WIDE_INSET_PT, 0, WIDE_INSET_PT, 0}, pos = {slide_pt, 0}}
+	style := ui.Style {
+		width   = ui.points(row_width_pt),
+		height  = ui.fill(),
+		padding = {WIDE_INSET_PT, 0, WIDE_INSET_PT, 0},
+		pos     = {slide_pt, 0},
+	}
 	clip := ui.box("wide_clip", {width = ui.fill(), height = ui.fill(), flags = {.Clip}})
 	if ui.scope(clip) {
 		if ui.row("wide_columns", style) {
@@ -289,7 +330,13 @@ build_wide_pane :: proc(id, title: string, build: proc(), width_pt, share: f32) 
 	)
 	if ui.scope(pane) {
 		ui.current_parent().label = fmt.tprintf("%s column", title)
-		head_style := ui.Style{width = ui.fill(), height = ui.points(20 * share), align = .Center, fade = 1 - share, flags = {.Clip}}
+		head_style := ui.Style {
+			width  = ui.fill(),
+			height = ui.points(20 * share),
+			align  = .Center,
+			fade   = 1 - share,
+			flags  = {.Clip},
+		}
 		if ui.row(fmt.tprintf("pane_head_%s", id), head_style) {
 			kit.text(title, weight = .Semibold)
 		}
@@ -309,7 +356,12 @@ build_scrollbar :: proc(scroller: ^ui.Box) {
 
 	track := ui.box(
 		"scrollbar",
-		{flags = {.Floating}, pos = {scroller.size.x - 8, 0}, width = ui.points(8), height = ui.points(track_length)},
+		{
+			flags = {.Floating},
+			pos = {scroller.size.x - 8, 0},
+			width = ui.points(8),
+			height = ui.points(track_length),
+		},
 	)
 	kit.as_scrollbar(track, scroller)
 	if ui.scope(track) {
@@ -326,12 +378,19 @@ build_scrollbar :: proc(scroller: ^ui.Box) {
 }
 
 build_tab_row :: proc(style: ui.Style = {}) {
-	look := ui.Style{width = ui.fill(), height = ui.points(TAB_ROW_HEIGHT_PT), padding = {12, 0, 12, 0}}
+	look := ui.Style {
+		width   = ui.fill(),
+		height  = ui.points(TAB_ROW_HEIGHT_PT),
+		padding = {12, 0, 12, 0},
+	}
 	tab_row := ui.box("tab_row", ui.merge(look, style))
 	if ui.scope(tab_row) {
 		tab := state.tab
 		options := make([]kit.Option, 3, context.temp_allocator)
-		for label, index in TAB_LABELS do options[index] = {id = TAB_IDS[index], label = label}
+		for label, index in TAB_LABELS do options[index] = {
+			id    = TAB_IDS[index],
+			label = label,
+		}
 		tabs_signal := kit.segmented("tabs", &tab, options[:], size = .Medium)
 		tabs_signal.box.label = "Tabs"
 		if tabs_signal.is_changed {
@@ -378,7 +437,11 @@ to_sound :: proc() -> engine.Sound {
 			preamp_db := f64(config.preamp_db)
 			if config.auto_preamp do preamp_db = engine.auto_preamp_db(played[:])
 
-			return {enabled = state.is_power_on, preamp_db = engine.to_clamped_preamp_db(preamp_db), bands = clone_played(played[:])}
+			return {
+				enabled = state.is_power_on,
+				preamp_db = engine.to_clamped_preamp_db(preamp_db),
+				bands = clone_played(played[:]),
+			}
 		}
 	}
 

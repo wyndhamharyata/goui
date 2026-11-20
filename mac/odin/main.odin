@@ -19,28 +19,31 @@ PANEL_WIDE_HEIGHT_PT :: 680.0
 PANEL_RESIZE_DURATION :: 300 * time.Millisecond
 
 State :: struct {
-	is_power_on:      bool,
-	is_comparing:     bool,
-	is_level_matched: bool,
-	is_wide:          bool,
-	is_sound_dirty:   bool,
-	is_solo_on:       bool,
-	tab:              string,
-	has_chosen_band:  bool,
-	is_chosen_box_due: bool,
-	chosen_band:      Band_Ref,
-	solo_band:        Band_Ref,
-	is_plot_dragging: bool,
-	is_option_solo:   bool,
+	is_power_on:             bool,
+	is_comparing:            bool,
+	is_level_matched:        bool,
+	is_wide:                 bool,
+	is_sound_dirty:          bool,
+	is_solo_on:              bool,
+	tab:                     string,
+	has_chosen_band:         bool,
+	is_chosen_box_due:       bool,
+	chosen_band:             Band_Ref,
+	solo_band:               Band_Ref,
+	is_plot_dragging:        bool,
+	is_option_solo:          bool,
 	// The width the sheet draws at, or 0 before its first frame.
-	panel_width_pt:   f32,
-	tune_menu_role:   Layer_Role,
-	is_tune_menu_open: bool,
+	panel_width_pt:          f32,
+	tune_menu_role:          Layer_Role,
+	is_tune_menu_open:       bool,
 	drag_start_frequency_hz: f64,
 	drag_start_gain_db:      f64,
 }
 
 state: State
+
+// Increments whenever the played sound changes, so the graph can reuse its curve.
+sound_version: u64
 
 // The sound the panel edits, and the engine that plays it.
 config: Config
@@ -51,8 +54,12 @@ to_default_state :: proc() -> State {
 	fresh.is_power_on = true
 	fresh.tab = "listen"
 	// Index -1 matches no band, so the empty choice cannot equal band 1's ref.
-	fresh.chosen_band = Band_Ref{index = -1}
-	fresh.solo_band = Band_Ref{index = -1}
+	fresh.chosen_band = Band_Ref {
+		index = -1,
+	}
+	fresh.solo_band = Band_Ref {
+		index = -1,
+	}
 
 	return fresh
 }
@@ -75,7 +82,13 @@ main :: proc() {
 // The menu bar's items: the power switch, the panel, and one row per Set with the playing one ticked.
 build_status_menu :: proc() -> []platform.Menu_Item {
 	items := make([dynamic]platform.Menu_Item, 0, 4, context.temp_allocator)
-	append(&items, platform.Menu_Item{id = "turn_goui_off", label = "Turn goui off" if state.is_power_on else "Turn goui on"})
+	append(
+		&items,
+		platform.Menu_Item {
+			id = "turn_goui_off",
+			label = "Turn goui off" if state.is_power_on else "Turn goui on",
+		},
+	)
 	append(&items, platform.Menu_Item{id = "open_panel", label = "Open panel"})
 
 	if len(sound_sets) > 0 {
@@ -91,7 +104,10 @@ build_status_menu :: proc() -> []platform.Menu_Item {
 		append(&items, platform.Menu_Item{id = "sets", label = "Sets", children = children})
 	}
 
-	append(&items, platform.Menu_Item{id = "wide_panel", label = "Wide panel", is_checked = state.is_wide})
+	append(
+		&items,
+		platform.Menu_Item{id = "wide_panel", label = "Wide panel", is_checked = state.is_wide},
+	)
 	append(&items, platform.Menu_Item{id = "find_headphone", label = "Find headphone"})
 	append(&items, platform.Menu_Item{id = "copy_sound", label = "Copy whole sound"})
 	append(&items, platform.Menu_Item{id = "restart_engine", label = "Restart engine"})
@@ -134,7 +150,13 @@ to_auto_eq_text :: proc() -> string {
 frame :: proc() {
 	engine.tick(&audio_engine)
 
-	goui_item := app.status_item("goui", "icon16.png", "goui", build_status_menu(), is_dimmed = !state.is_power_on)
+	goui_item := app.status_item(
+		"goui",
+		"icon16.png",
+		"goui",
+		build_status_menu(),
+		is_dimmed = !state.is_power_on,
+	)
 	if goui_item.is_activated do show_panel()
 
 	if ui.is_menu_picked("turn_goui_off") {
@@ -164,28 +186,31 @@ frame :: proc() {
 
 	poll_set_request()
 
-	// A hidden panel still takes frames for the icon, menus and settings, but has no picture to build.
+	// A hidden panel still takes frames for the icon, menus and settings. It keeps the glass box,
+	// so opening shows the sheet at its settled width, but skips the graph and the spectrum.
 	is_panel_open := app.is_window_open(app.MAIN_WINDOW)
+	tick_panel_width()
+	build_panel(is_panel_open)
 	if is_panel_open {
 		build_spectrum_bars()
-		tick_panel_width()
-		build_panel()
 		plot_state.hovered_layer, plot_state.hovered_layer_next = plot_state.hovered_layer_next, -1
 	}
 
 	if state.is_sound_dirty {
 		state.is_sound_dirty = false
+		sound_version += 1
 		engine.set_sound(&audio_engine, to_sound())
 	}
 
 	tick_autoeq_fetch()
 	save_pending_state()
 
-	// A frame timed 16 ms after the last one waits for a refresh too, so the panel asks for every refresh.
+	// The spectrum is the only thing that changes each frame. Half a refresh rate keeps it smooth
+	// without redrawing the sheet and running an FFT sixty times a second.
 	if is_panel_open && !platform.is_headless() {
-		ui.request_frame()
+		ui.request_frame_after(33 * time.Millisecond)
 	} else if is_panel_open {
-		ui.request_frame_after(16 * time.Millisecond)
+		ui.request_frame_after(33 * time.Millisecond)
 	} else if state.is_power_on {
 		ui.request_frame_after(100 * time.Millisecond)
 	}
@@ -227,8 +252,12 @@ to_panel_width :: proc(is_wide: bool) -> f32 {
 
 // The sheet springs to its wanted width. Whole points keep its edge on a pixel.
 tick_panel_width :: proc() {
-	motion := ui.Motion{duration = PANEL_RESIZE_DURATION}
-	state.panel_width_pt = math.round(ui.animate("panel_width", to_panel_width(state.is_wide), motion))
+	motion := ui.Motion {
+		duration = PANEL_RESIZE_DURATION,
+	}
+	state.panel_width_pt = math.round(
+		ui.animate("panel_width", to_panel_width(state.is_wide), motion),
+	)
 }
 
 // The sheet keeps to the window's right edge, under the menu bar item.

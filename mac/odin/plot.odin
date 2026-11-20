@@ -33,35 +33,50 @@ ZOOM_LABELS := [4]string{"All", "Lows", "Mids", "Highs"}
 ZOOM_IDS := [4]string{"all", "lows", "mids", "highs"}
 
 REGION_LABELS := [6]string{"Sub", "Bass", "Low mids", "Mids", "Presence", "Treble"}
-REGION_FREQUENCIES_HZ := [6][2]f64{{20, 60}, {60, 250}, {250, 500}, {500, 2000}, {2000, 6000}, {6000, 20_000}}
+REGION_FREQUENCIES_HZ := [6][2]f64 {
+	{20, 60},
+	{60, 250},
+	{250, 500},
+	{500, 2000},
+	{2000, 6000},
+	{6000, 20_000},
+}
 FREQUENCY_TICKS_HZ := [10]f64{20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000}
 STRONG_TICKS_HZ := [3]f64{100, 1000, 10_000}
 
 plot_state: struct {
-	zoom:          Zoom,
-	role:          Layer_Role,
-	is_dragging:   bool,
-	drag_handle:   int,
-	dragged_band:  Band_Ref,
-	readout_text:  string,
-	readout_at:    [2]f32,
-	menu_ref:      Band_Ref,
-	is_menu_open:  bool,
-	menu_anchor:   [2]f32,
+	zoom:               Zoom,
+	role:               Layer_Role,
+	is_dragging:        bool,
+	drag_handle:        int,
+	dragged_band:       Band_Ref,
+	readout_text:       string,
+	readout_at:         [2]f32,
+	menu_ref:           Band_Ref,
+	is_menu_open:       bool,
+	menu_anchor:        [2]f32,
 	// The layer under the pointer in Listen, Tune or on a graph point, which the graph draws stronger. -1 is none.
-	hovered_layer: int,
+	hovered_layer:      int,
 	hovered_layer_next: int,
 }
 
+@(private = "file")
+plot_cache: struct {
+	is_valid: bool,
+	version:  u64,
+	zoom:     Zoom,
+	paint:    Plot_Paint,
+}
+
 Plot_Paint :: struct {
-	range_hz:        [2]f64,
-	samples_hz:      [PLOT_CURVE_POINT_COUNT]f64,
-	samples_db:      [PLOT_CURVE_POINT_COUNT]f64,
+	range_hz:         [2]f64,
+	samples_hz:       [PLOT_CURVE_POINT_COUNT]f64,
+	samples_db:       [PLOT_CURVE_POINT_COUNT]f64,
 	// Each on layer's own curve, dashed under the total. A/B, solo and the power switch draw none.
 	layer_samples_db: [3][PLOT_CURVE_POINT_COUNT]f64,
-	has_layer_curve: [3]bool,
+	has_layer_curve:  [3]bool,
 	// Off draws a flat grey line. A/B draws the curve in grey, so it shows what the EQ would play.
-	is_curve_grey:   bool,
+	is_curve_grey:    bool,
 }
 
 build_plot :: proc() {
@@ -79,8 +94,20 @@ build_plot :: proc() {
 	plot.label = "EQ curve"
 
 	paint := new(Plot_Paint, context.temp_allocator)
-	paint^ = {range_hz = ZOOM_RANGES_HZ[int(plot_state.zoom)]}
-	build_plot_samples(paint)
+	if plot_cache.is_valid &&
+	   plot_cache.version == sound_version &&
+	   plot_cache.zoom == plot_state.zoom {
+		paint^ = plot_cache.paint
+	} else {
+		paint^ = {
+			range_hz = ZOOM_RANGES_HZ[int(plot_state.zoom)],
+		}
+		build_plot_samples(paint)
+		plot_cache.is_valid = true
+		plot_cache.version = sound_version
+		plot_cache.zoom = plot_state.zoom
+		plot_cache.paint = paint^
+	}
 	plot.draw, plot.data = draw_plot, paint
 
 	handle_plot_input(plot)
@@ -148,7 +175,9 @@ handle_plot_input :: proc(plot: ^ui.Box) {
 		if state.is_option_solo {
 			state.is_option_solo = false
 			state.is_solo_on = false
-			state.solo_band = Band_Ref{index = -1}
+			state.solo_band = Band_Ref {
+				index = -1,
+			}
 			mark_playback_changed()
 		}
 		mark_sound_dirty()
@@ -158,7 +187,8 @@ handle_plot_input :: proc(plot: ^ui.Box) {
 build_plot_samples :: proc(paint: ^Plot_Paint) {
 	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
 		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
-		paint.samples_hz[index] = paint.range_hz[0] * math.pow(paint.range_hz[1] / paint.range_hz[0], f64(share))
+		paint.samples_hz[index] =
+			paint.range_hz[0] * math.pow(paint.range_hz[1] / paint.range_hz[0], f64(share))
 	}
 
 	paint.is_curve_grey = !state.is_power_on || state.is_comparing
@@ -181,7 +211,11 @@ build_plot_samples :: proc(paint: ^Plot_Paint) {
 }
 
 // Each band answers all the frequencies in one call, which works out its filter once.
-add_band_responses :: proc(paint: ^Plot_Paint, bands: []engine.Band, samples_db: ^[PLOT_CURVE_POINT_COUNT]f64) {
+add_band_responses :: proc(
+	paint: ^Plot_Paint,
+	bands: []engine.Band,
+	samples_db: ^[PLOT_CURVE_POINT_COUNT]f64,
+) {
 	magnitudes := make([]f64, PLOT_CURVE_POINT_COUNT, context.temp_allocator)
 
 	for band in bands {
@@ -209,13 +243,13 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 		ui.box(
 			"",
 			{
-				flags         = {.Floating},
-				pos           = {3, y},
-				width         = ui.points(24),
-				font_family   = .Mono,
-				font_size     = 9,
-				text_color    = dim,
-				text_align    = .Start,
+				flags = {.Floating},
+				pos = {3, y},
+				width = ui.points(24),
+				font_family = .Mono,
+				font_size = 9,
+				text_color = dim,
+				text_align = .Start,
 			},
 			text,
 		)
@@ -227,17 +261,18 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 
 		share := f32(math.ln(tick_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
 		x := clamp(share * size.x - 10, 0, size.x - 20)
-		label := fmt.tprintf("%.0f", tick_hz) if tick_hz < 1000 else fmt.tprintf("%.0fk", tick_hz / 1000)
+		label :=
+			fmt.tprintf("%.0f", tick_hz) if tick_hz < 1000 else fmt.tprintf("%.0fk", tick_hz / 1000)
 		ui.box(
 			"",
 			{
-				flags         = {.Floating},
-				pos           = {x, size.y - 13},
-				width         = ui.points(20),
-				font_family   = .Mono,
-				font_size     = 9,
-				text_color    = dim,
-				text_align    = .Center,
+				flags = {.Floating},
+				pos = {x, size.y - 13},
+				width = ui.points(20),
+				font_family = .Mono,
+				font_size = 9,
+				text_color = dim,
+				text_align = .Center,
 			},
 			label,
 		)
@@ -250,10 +285,16 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 
 		for band in slot.layer.bands {
 			band_number += 1
-			share := f32(math.ln(band.frequency_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
+			share := f32(
+				math.ln(band.frequency_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]),
+			)
 			x := clamp(share * size.x, PLOT_POINT_RADIUS_PT, size.x - PLOT_POINT_RADIUS_PT)
 			share_db := f32((band.gain_db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
-			y := clamp((1 - share_db) * chart_height, PLOT_POINT_RADIUS_PT, chart_height - PLOT_POINT_RADIUS_PT)
+			y := clamp(
+				(1 - share_db) * chart_height,
+				PLOT_POINT_RADIUS_PT,
+				chart_height - PLOT_POINT_RADIUS_PT,
+			)
 
 			number_opacity: f32 = 1
 			if !slot.layer.on || !band.on do number_opacity = 0.45
@@ -263,13 +304,13 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 			ui.box(
 				"",
 				{
-					flags       = {.Floating},
-					pos         = {x - 12, y - 6},
-					width       = ui.points(24),
+					flags = {.Floating},
+					pos = {x - 12, y - 6},
+					width = ui.points(24),
 					font_family = .Mono,
-					font_size   = 9,
-					text_color  = number_color,
-					text_align  = .Center,
+					font_size = 9,
+					text_color = number_color,
+					text_align = .Center,
 				},
 				fmt.tprintf("%d", band_number),
 			)
@@ -331,13 +372,7 @@ draw_chosen_region :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_
 		if bottom - top < 1 do continue
 
 		x := rect_px.x + f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1) * (rect_px.z - rect_px.x)
-		render.push(
-			{
-				rect = {x - column_width, top, x + 1, bottom},
-				color = color,
-				clip = clip_px,
-			},
-		)
+		render.push({rect = {x - column_width, top, x + 1, bottom}, color = color, clip = clip_px})
 	}
 }
 
@@ -348,7 +383,7 @@ to_chart_rect :: proc(rect: [4]f32) -> [4]f32 {
 
 // The curve, the grid and the points, in pixels, after the frame is built.
 draw_plot :: proc(box: ^ui.Box, rect_px, clip_px: [4]f32, opacity: f32) {
-	paint := cast(^Plot_Paint) box.data
+	paint := cast(^Plot_Paint)box.data
 	range_hz := paint.range_hz
 	chart_px := [4]f32{rect_px.x, rect_px.y, rect_px.z, rect_px.w - ui.to_px(PLOT_LABEL_GUTTER_PT)}
 
@@ -400,7 +435,8 @@ draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
 		if !paint.has_layer_curve[int(role)] do continue
 
 		// The same colour as the layer's wash on the Tune tab. The hovered layer draws stronger and the rest fade.
-		tint := to_dimmed(LAYER_TINTS[int(role)]) if is_layer_dimmed(role) else LAYER_TINTS[int(role)]
+		tint :=
+			to_dimmed(LAYER_TINTS[int(role)]) if is_layer_dimmed(role) else LAYER_TINTS[int(role)]
 		color := kit.with_opacity(tint, opacity)
 		if plot_state.hovered_layer == int(role) {
 			draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 2.5, color, {6, 3})
@@ -417,12 +453,32 @@ draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
 
 	// The acid of goui's icon marks the played curve, and nothing else in the panel.
 	shadow_px := [4]f32{rect_px.x, rect_px.y + 1, rect_px.z, rect_px.w + 1}
-	draw_samples(shadow_px, clip_px, &paint.samples_db, PLOT_CURVE_THICKNESS_PT, {0, 0, 0, 0.5 * opacity}, {})
-	draw_samples(rect_px, clip_px, &paint.samples_db, PLOT_CURVE_THICKNESS_PT, kit.with_opacity(kit.to_color(0xd4ff3fff), opacity), {})
+	draw_samples(
+		shadow_px,
+		clip_px,
+		&paint.samples_db,
+		PLOT_CURVE_THICKNESS_PT,
+		{0, 0, 0, 0.5 * opacity},
+		{},
+	)
+	draw_samples(
+		rect_px,
+		clip_px,
+		&paint.samples_db,
+		PLOT_CURVE_THICKNESS_PT,
+		kit.with_opacity(kit.to_color(0xd4ff3fff), opacity),
+		{},
+	)
 }
 
 // dash_pt is the length drawn, then the length left out, in points. Zero draws one solid line.
-draw_samples :: proc(rect_px, clip_px: [4]f32, samples_db: ^[PLOT_CURVE_POINT_COUNT]f64, thickness_pt: f32, color: [4]f32, dash_pt: [2]f32) {
+draw_samples :: proc(
+	rect_px, clip_px: [4]f32,
+	samples_db: ^[PLOT_CURVE_POINT_COUNT]f64,
+	thickness_pt: f32,
+	color: [4]f32,
+	dash_pt: [2]f32,
+) {
 	dash_px := [2]f32{ui.to_px(dash_pt[0]), ui.to_px(dash_pt[1])}
 	period_px := dash_px[0] + dash_px[1]
 	walked_px: f32 = 0
@@ -430,11 +486,17 @@ draw_samples :: proc(rect_px, clip_px: [4]f32, samples_db: ^[PLOT_CURVE_POINT_CO
 	previous := [2]f32{rect_px.x, to_db_px(samples_db[0], rect_px)}
 	for index in 1 ..< PLOT_CURVE_POINT_COUNT {
 		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
-		next := [2]f32{rect_px.x + share * (rect_px.z - rect_px.x), to_db_px(samples_db[index], rect_px)}
+		next := [2]f32 {
+			rect_px.x + share * (rect_px.z - rect_px.x),
+			to_db_px(samples_db[index], rect_px),
+		}
 		is_drawn := period_px == 0 || math.mod(walked_px, period_px) < dash_px[0]
 
 		if is_drawn do push_line(previous, next, ui.to_px(thickness_pt), color, clip_px)
-		walked_px += math.sqrt((next.x - previous.x) * (next.x - previous.x) + (next.y - previous.y) * (next.y - previous.y))
+		walked_px += math.sqrt(
+			(next.x - previous.x) * (next.x - previous.x) +
+			(next.y - previous.y) * (next.y - previous.y),
+		)
 		previous = next
 	}
 }
@@ -457,7 +519,11 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 
 		for band, index in slot.layer.bands {
 			radius := ui.to_px(PLOT_POINT_RADIUS_PT)
-			x := clamp(to_frequency_px(band.frequency_hz, rect_px, range_hz), rect_px.x + radius, rect_px.z - radius)
+			x := clamp(
+				to_frequency_px(band.frequency_hz, rect_px, range_hz),
+				rect_px.x + radius,
+				rect_px.z - radius,
+			)
 			y := clamp(to_db_px(band.gain_db, rect_px), rect_px.y + radius, rect_px.w - radius)
 			ref := Band_Ref{role, index}
 			is_chosen := ref == state.chosen_band
@@ -487,7 +553,11 @@ draw_q_handles :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64,
 	if !ok || band.type != .Peak do return
 
 	half := ui.to_px(Q_HANDLE_SIZE_PT) / 2
-	x := clamp(to_frequency_px(band.frequency_hz, rect_px, range_hz), rect_px.x + half, rect_px.z - half)
+	x := clamp(
+		to_frequency_px(band.frequency_hz, rect_px, range_hz),
+		rect_px.x + half,
+		rect_px.z - half,
+	)
 	y := clamp(to_db_px(band.gain_db, rect_px), rect_px.y + half, rect_px.w - half)
 	offset := ui.to_px(Q_HANDLE_HALF_WIDTH_PT)
 	color := [4]f32{1, 1, 1, 0.9 * opacity}
@@ -537,7 +607,9 @@ build_point_menu :: proc() {
 		if kit.menu_item("delete", "Delete", tone = .Error).is_activated {
 			if state.is_solo_on && state.solo_band == plot_state.menu_ref {
 				state.is_solo_on = false
-				state.solo_band = Band_Ref{index = -1}
+				state.solo_band = Band_Ref {
+					index = -1,
+				}
 			}
 			remove_band(&config, plot_state.menu_ref)
 			drop_band_choice()
@@ -555,7 +627,9 @@ choose_band :: proc(ref: Band_Ref) {
 
 drop_band_choice :: proc() {
 	// Index -1 matches no band, so the empty choice cannot equal band 1's ref.
-	state.chosen_band = Band_Ref{index = -1}
+	state.chosen_band = Band_Ref {
+		index = -1,
+	}
 	state.has_chosen_band = false
 }
 
@@ -589,7 +663,9 @@ move_chosen_band :: proc(drag: [2]f32, pointer: [2]f32, rect: [4]f32) {
 	is_fine := fine < 1
 
 	if is_fine {
-		band.frequency_hz = state.drag_start_frequency_hz * math.pow(pointer_hz / max(state.drag_start_frequency_hz, 1e-6), 0.25)
+		band.frequency_hz =
+			state.drag_start_frequency_hz *
+			math.pow(pointer_hz / max(state.drag_start_frequency_hz, 1e-6), 0.25)
 	} else {
 		band.frequency_hz = clamp(pointer_hz, BAND_FREQUENCY_MIN_HZ, BAND_FREQUENCY_MAX_HZ)
 	}
@@ -601,7 +677,12 @@ move_chosen_band :: proc(drag: [2]f32, pointer: [2]f32, rect: [4]f32) {
 		band.gain_db = clamp(pointer_db, PLOT_MIN_DB, PLOT_MAX_DB)
 	}
 
-	plot_state.readout_text = fmt.tprintf("%.0f Hz  %+.1f dB  Q %.2f", band.frequency_hz, band.gain_db, band.q)
+	plot_state.readout_text = fmt.tprintf(
+		"%.0f Hz  %+.1f dB  Q %.2f",
+		band.frequency_hz,
+		band.gain_db,
+		band.q,
+	)
 	plot_state.readout_at = pointer
 }
 
@@ -616,7 +697,9 @@ find_point_at :: proc(pointer: [2]f32, rect: [4]f32) -> (ref: Band_Ref, ok: bool
 		for band, index in slot.layer.bands {
 			x := to_frequency_px(band.frequency_hz, rect, range_hz)
 			y := to_db_px(band.gain_db, rect)
-			distance := math.sqrt((pointer.x - x) * (pointer.x - x) + (pointer.y - y) * (pointer.y - y))
+			distance := math.sqrt(
+				(pointer.x - x) * (pointer.x - x) + (pointer.y - y) * (pointer.y - y),
+			)
 			if distance <= best_distance {
 				best_distance = distance
 				ref = {role, index}
@@ -724,7 +807,14 @@ is_layer_dimmed :: proc(role: Layer_Role) -> bool {
 }
 
 // The on layer whose own curve passes nearest the pointer, within LAYER_CURVE_HIT_PT.
-find_layer_curve_at :: proc(pointer_y: f32, pointer_hz: f64, rect: [4]f32) -> (role: Layer_Role, ok: bool) {
+find_layer_curve_at :: proc(
+	pointer_y: f32,
+	pointer_hz: f64,
+	rect: [4]f32,
+) -> (
+	role: Layer_Role,
+	ok: bool,
+) {
 	if !state.is_power_on || state.is_comparing || state.is_solo_on do return
 
 	best_distance: f32 = LAYER_CURVE_HIT_PT
