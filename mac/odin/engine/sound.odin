@@ -72,6 +72,9 @@ to_render_sound :: proc(
 		return 0, nil, false, "goui plays up to 32 bands at once"
 	}
 
+	// Off plays the sound as it came in, so A/B without Level match hears the preamp go too.
+	if !enabled do return 0, played[:], true, ""
+
 	return preamp_db, played[:], true, ""
 }
 

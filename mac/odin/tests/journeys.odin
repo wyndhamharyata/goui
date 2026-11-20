@@ -201,3 +201,25 @@ pressing_a_starter_sound_gives_the_headphone_a_low_shelf_and_a_high_shelf :: pro
 	testing.expect(t, has_high_shelf, "the starter sound's 8 kHz shelf is not in the played sound")
 	testing.expect(t, goui.is_starter_playing("Warm"), "the starter sound does not read as playing")
 }
+
+@(test)
+given_a_boost_held_a_b_plays_the_preamp_only_with_level_match_on :: proc(t: ^testing.T) {
+	open_panel()
+	defer close_panel()
+
+	goui.add_band(&goui.config, .Headphone, goui.new_band(1000, 6))
+	goui.config.auto_preamp = true
+	goui.state.is_comparing = true
+
+	goui.state.is_level_matched = false
+	sound := goui.to_sound()
+	preamp_db, _, _, _ := engine.to_render_sound(sound.enabled, sound.preamp_db, sound.bands[:], context.temp_allocator)
+	testing.expect_value(t, preamp_db, 0)
+
+	goui.state.is_level_matched = true
+	sound = goui.to_sound()
+	preamp_db, _, _, _ = engine.to_render_sound(sound.enabled, sound.preamp_db, sound.bands[:], context.temp_allocator)
+	testing.expect(t, preamp_db < -5, "Level match did not keep the preamp while A/B was held")
+
+	goui.state.is_comparing = false
+}
