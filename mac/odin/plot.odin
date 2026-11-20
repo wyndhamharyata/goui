@@ -103,7 +103,11 @@ handle_plot_input :: proc(plot: ^ui.Box) {
 	pointer_hz := to_pointer_hz(pointer.x, rect, ZOOM_RANGES_HZ[int(plot_state.zoom)])
 	pointer_db := to_pointer_db(pointer.y, rect)
 	hit, has_hit := find_point_at(pointer, rect)
-	if signal.is_hovered && has_hit do plot_state.hovered_layer_next = int(hit.role)
+	if signal.is_hovered && has_hit {
+		plot_state.hovered_layer_next = int(hit.role)
+	} else if signal.is_hovered {
+		if role, ok := find_layer_curve_at(pointer.y, pointer_hz, rect); ok do plot_state.hovered_layer_next = int(role)
+	}
 
 	if signal.is_activated && !state.is_plot_dragging {
 		if has_hit {
@@ -251,8 +255,10 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 			share_db := f32((band.gain_db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
 			y := clamp((1 - share_db) * chart_height, PLOT_POINT_RADIUS_PT, chart_height - PLOT_POINT_RADIUS_PT)
 
-			number_color := kit.colors.base_content
-			if !slot.layer.on || !band.on do number_color = kit.with_opacity(kit.colors.base_content, 0.45)
+			number_opacity: f32 = 1
+			if !slot.layer.on || !band.on do number_opacity = 0.45
+			if is_layer_dimmed(role) do number_opacity *= LAYER_DIM_OPACITY
+			number_color := kit.with_opacity(kit.colors.base_content, number_opacity)
 
 			ui.box(
 				"",
@@ -394,8 +400,7 @@ draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
 		if !paint.has_layer_curve[int(role)] do continue
 
 		// The same colour as the layer's wash on the Tune tab. The hovered layer draws stronger and the rest fade.
-		is_dimmed := plot_state.hovered_layer >= 0 && plot_state.hovered_layer != int(role)
-		color := kit.with_opacity(LAYER_TINTS[int(role)], (0.3 if is_dimmed else 1) * opacity)
+		color := kit.with_opacity(LAYER_TINTS[int(role)], (LAYER_DIM_OPACITY if is_layer_dimmed(role) else 1) * opacity)
 		if plot_state.hovered_layer == int(role) {
 			draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 2.5, color, {6, 3})
 		} else {
@@ -448,6 +453,7 @@ draw_points :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 
 		point_opacity := opacity
 		if !slot.layer.on do point_opacity *= 0.45
+		if is_layer_dimmed(role) do point_opacity *= LAYER_DIM_OPACITY
 
 		for band, index in slot.layer.bands {
 			radius := ui.to_px(PLOT_POINT_RADIUS_PT)
@@ -712,4 +718,42 @@ band_type_color :: proc(kind: engine.Band_Type) -> [4]f32 {
 // Call it with a layer's row or group: while the pointer is over it, the graph draws that layer stronger.
 mark_layer_hover :: proc(box: ^ui.Box, role: Layer_Role) {
 	if ui.signal(box).is_hovered do plot_state.hovered_layer_next = int(role)
+}
+
+LAYER_DIM_OPACITY :: 0.25
+LAYER_CURVE_HIT_PT :: 6.0
+
+// While one layer is hovered, the others fade: their curves, points and numbers.
+is_layer_dimmed :: proc(role: Layer_Role) -> bool {
+	return plot_state.hovered_layer >= 0 && plot_state.hovered_layer != int(role)
+}
+
+// The on layer whose own curve passes nearest the pointer, within LAYER_CURVE_HIT_PT.
+find_layer_curve_at :: proc(pointer_y: f32, pointer_hz: f64, rect: [4]f32) -> (role: Layer_Role, ok: bool) {
+	if !state.is_power_on || state.is_comparing || state.is_solo_on do return
+
+	best_distance: f32 = LAYER_CURVE_HIT_PT
+	hz := []f64{pointer_hz}
+	magnitude := []f64{0}
+
+	for candidate in LAYER_ROLES {
+		slot := &config.layers[int(candidate)]
+		if !slot.has_layer || !slot.layer.on do continue
+
+		curve_db: f64 = 0
+		for band in slot.layer.bands {
+			render_band, is_valid, _ := engine.to_render_band(to_config_band(band))
+			if !band.on || !is_valid do continue
+
+			engine.render_band_response(render_band, 48_000, hz, magnitude)
+			curve_db += 20 * math.log10(max(magnitude[0], 1e-9))
+		}
+
+		distance := abs(to_db_px(curve_db, rect) - pointer_y)
+		if distance <= best_distance {
+			best_distance, role, ok = distance, candidate, true
+		}
+	}
+
+	return
 }
