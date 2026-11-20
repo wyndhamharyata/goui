@@ -9,7 +9,6 @@ import MTL "vendor:darwin/Metal"
 
 // A background app, or one with no visible window, runs frames from a timer instead of the link.
 _FRAME_SECONDS :: 1.0 / 60
-_COVERED_FRAME_SECONDS :: 1.0
 
 OCCLUSION_VISIBLE :: 1 << 1
 
@@ -191,13 +190,9 @@ _request_frame_of :: proc "contextless" (window: ^Native_Window) {
 		return
 	}
 
-	frame_seconds := _COVERED_FRAME_SECONDS
-	// A hidden status panel reads its icon's clicks, so its frame comes at once, not a second later.
-	if _state.is_accessory || window.is_hidden do frame_seconds = _FRAME_SECONDS
-
 	window._frame_timer = _start_timer(
 		window._target,
-		frame_seconds,
+		_FRAME_SECONDS,
 		intrinsics.objc_find_selector("frameTimerFired:"),
 		true,
 	)
@@ -249,7 +244,11 @@ _run_frame :: proc(window: ^Native_Window) {
 	had_input := len(window.events) > 0
 
 	window._is_frame_requested = false
-	is_frame_wanted := window._on_frame() || window._is_frame_requested || is_resized
+	is_drawn_wanted := window._on_frame()
+	// A covered window runs the frames that input or the app's timers ask for, and waits with its animations until it shows.
+	// THOR_ACCESSORY and the bench open their window behind the others, and keep drawing it there.
+	is_covered := window._frame_timer != nil && !_state.is_accessory
+	is_frame_wanted := (is_drawn_wanted && !is_covered) || window._is_frame_requested || is_resized
 
 	_clear_events(window)
 	if had_input do _request_windows_that_read_app_state(window)
