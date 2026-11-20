@@ -3,8 +3,8 @@ package platform
 import "base:intrinsics"
 import "base:runtime"
 import "core:strings"
-import NS "core:sys/darwin/Foundation"
 import "core:time"
+import NS "core:sys/darwin/Foundation"
 import MTL "vendor:darwin/Metal"
 
 // A background app, or one with no visible window, runs frames from a timer instead of the link.
@@ -44,10 +44,9 @@ is_headless :: proc "contextless" () -> bool {
 	return _headless.is_on
 }
 
-// Reads events until quit is called, or until the last Normal window closes when the app has one.
-// A menu bar app has none, so it runs until quit is called.
+// Reads events until quit is called or the last Normal window closes.
 run :: proc() {
-	for !_state.is_quitting && (_state.is_menu_bar_app || _has_normal_window()) {
+	for !_state.is_quitting && (_state.activation == .Accessory || _has_normal_window()) {
 		pool := NS.AutoreleasePool.alloc()->init()
 		event := _next_event()
 
@@ -87,12 +86,7 @@ _request_frame_after :: proc(after: time.Duration) {
 		objc_send(nil, window._timer, "invalidate")
 	}
 
-	window._timer = _start_timer(
-		window._target,
-		delay_seconds,
-		intrinsics.objc_find_selector("timerFired:"),
-		false,
-	)
+	window._timer = _start_timer(window._target, delay_seconds, intrinsics.objc_find_selector("timerFired:"), false)
 }
 
 // Asks every window for a frame. Worker threads call it.
@@ -171,13 +165,11 @@ is_text_input :: proc() -> bool {
 }
 
 _next_event :: proc() -> ^NS.Event {
-	return(
-		_state.app->nextEventMatchingMask(
-			NS.EventMaskAny,
-			NS.Date.distantFuture(),
-			NS.DefaultRunLoopMode,
-			true,
-		) \
+	return _state.app->nextEventMatchingMask(
+		NS.EventMaskAny,
+		NS.Date.distantFuture(),
+		NS.DefaultRunLoopMode,
+		true,
 	)
 }
 
@@ -191,10 +183,9 @@ _request_frame_of :: proc "contextless" (window: ^Native_Window) {
 
 	window._is_link_running = true
 
-	is_visible :=
-		objc_send(NS.UInteger, window.ns_window, "occlusionState") & OCCLUSION_VISIBLE != 0
+	is_visible := objc_send(NS.UInteger, window.ns_window, "occlusionState") & OCCLUSION_VISIBLE != 0
 
-	// A visible window draws through its display link, which supplies the drawable to present.
+	// The display link keeps the pace of a visible window, in an accessory app too.
 	if is_visible {
 		objc_send(nil, window._display_link, "setPaused:", NS.BOOL(false))
 		return

@@ -58,7 +58,10 @@ set_glass :: proc(window: ^Native_Window, areas: []Glass_Area) {
 	if _headless.is_on || window.ns_window == nil do return
 
 	state := &window._glass
-	if _has_same_areas(state.areas[:], areas) do return
+	is_changed := !_has_same_areas(state.areas[:], areas)
+	// A glass view is a native view, so it moves in the same Core Animation commit as the frame.
+	objc_send(nil, window.layer, "setPresentsWithTransaction:", NS.BOOL(is_changed))
+	if !is_changed do return
 
 	has_glass := len(areas) > 0
 	had_glass := len(state.areas) > 0

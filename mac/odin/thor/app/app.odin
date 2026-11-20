@@ -10,19 +10,21 @@ import "core:strings"
 import "core:time"
 
 Window_Kind :: platform.Window_Kind
+Activation :: platform.Activation
 
 Config :: struct {
-	title:           string,
-	size:            [2]f32,
-	min_size:        [2]f32,
+	title:      string,
+	size:       [2]f32,
+	min_size:   [2]f32,
 	// Shows the blurred desktop behind the window. kit.colors.base_100 needs alpha below 1.
-	is_blurred:      bool,
-	kind:            Window_Kind,
+	is_blurred: bool,
+	// The window opens hidden. open_window shows it.
+	is_hidden:  bool,
+	kind:       Window_Kind,
 	// The app's own pointer, for a window per document. Read it from current_window().data.
-	data:            rawptr,
-	// The app runs from the menu bar: no Dock icon, the main window opens hidden, and closing a
-	// window never quits it.
-	is_menu_bar_app: bool,
+	data:       rawptr,
+	// The app's, read from the first window's config only.
+	activation: Activation,
 }
 
 FRAME_TIME_COLOR :: [4]f32{0.5, 0.5, 0.5, 1}
@@ -73,9 +75,7 @@ _heap: runtime.Allocator
 
 @(init)
 _start_windows :: proc "contextless" () {
-	_heap = {
-		procedure = runtime.heap_allocator_proc,
-	}
+	_heap = {procedure = runtime.heap_allocator_proc}
 	_windows.allocator = _heap
 }
 
@@ -103,8 +103,6 @@ open_main_window :: proc(config: Config, frame: platform.Frame_Proc) {
 open_window :: proc(id: string, config: Config, frame: proc()) {
 	if window := _find_window(id); window != nil {
 		platform.bring_to_front(window._platform)
-		// A window draws no frame while it is hidden, so the content draws after it shows.
-		platform.request_frame_all()
 		return
 	}
 
@@ -114,13 +112,24 @@ open_window :: proc(id: string, config: Config, frame: proc()) {
 }
 
 // Closes the window like its close button. The app quits when its last Normal window closes.
+// A status panel hides, and open_window shows it again.
 close_window :: proc(id: string) {
-	if window := _find_window(id); window != nil do platform.close_window(window._platform)
+	window := _find_window(id)
+	if window == nil do return
+
+	if window.kind == .Status_Panel {
+		platform.hide_window(window._platform)
+		return
+	}
+
+	platform.close_window(window._platform)
 }
 
-// True while the window with this id is open.
+// True while the window with this id is open and not hidden.
 is_window_open :: proc(id: string) -> bool {
-	return _find_window(id) != nil
+	window := _find_window(id)
+
+	return window != nil && !window._platform.is_hidden
 }
 
 // The window whose frame the app is building now.
@@ -131,4 +140,31 @@ current_window :: proc() -> ^Window {
 // bundle.sh copies resources/ into the .app. Without a .app, the binary reads resources/ beside it.
 resource_path :: proc(name: string, allocator := context.temp_allocator) -> string {
 	return strings.concatenate({platform.resource_folder(), "/", name}, allocator)
+}
+
+// Opens the address in the person's browser.
+open_url :: proc(url: string) {
+	platform.open_url(url)
+}
+
+// The CFBundleShortVersionString of the .app, such as 1.2.0. Without a .app, ok is false.
+bundle_version :: proc(allocator := context.temp_allocator) -> (version: string, ok: bool) {
+	return platform.bundle_version(allocator)
+}
+
+// The standard About panel, which reads the name, version and icon of the .app.
+show_about :: proc() {
+	platform.show_about()
+}
+
+// The system's file picker, limited to extensions such as {"txt"}. ok is false when the person cancels.
+choose_file :: proc(
+	message: string,
+	extensions: []string,
+	allocator := context.temp_allocator,
+) -> (
+	path: string,
+	ok: bool,
+) {
+	return platform.choose_file(message, extensions, allocator)
 }

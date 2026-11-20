@@ -4,6 +4,7 @@ package main
 import "core:fmt"
 import "core:slice"
 import "core:strings"
+import "thor/app"
 import "thor/kit"
 import "thor/ui"
 
@@ -295,7 +296,7 @@ apply_set :: proc(name: string) {
 
 	drop_band_choice()
 	mark_playback_changed()
-	if state.is_panel_open do kit.show_toast(fmt.tprintf("Applied %s", name))
+	if app.is_window_open(app.MAIN_WINDOW) do kit.show_toast(fmt.tprintf("Applied %s", name))
 }
 
 // A Set names its presets, so every layer with bands must be a saved preset with no edits.

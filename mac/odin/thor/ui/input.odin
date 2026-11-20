@@ -329,6 +329,7 @@ _apply_mouse_to_boxes :: proc() {
 _reset_hot_state :: proc() {
 	_state._hovered_key = 0
 	_state._pointer_box = nil
+	_state._is_pointer_through = true
 	_state._scroll_keys = {}
 	_state._cursor = .Arrow
 }
@@ -390,6 +391,7 @@ _visit_hot :: proc(box: ^Box, parent_cursor: platform.Cursor) {
 	is_kept_under_mouse := is_under_mouse && box._key != 0
 	is_hoverable := (box.style.pointer == .Hover || box.style.pointer == .Click) && box.forced == .None
 
+	if is_under_mouse do _state._is_pointer_through = box.style.pointer == .Through
 	if is_clipped_away || box.style.pointer == .Through do return
 
 	cursor := _cursor_over(box, parent_cursor)

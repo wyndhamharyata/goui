@@ -15,16 +15,14 @@ PANEL_NARROW_WIDTH_PT :: 360.0
 PANEL_WIDE_WIDTH_PT :: 1000.0
 PANEL_NARROW_HEIGHT_PT :: 680.0
 PANEL_WIDE_HEIGHT_PT :: 680.0
-PANEL_GAP_PT :: 6.0
-// The wide switch resizes over this many seconds, so the pane grows with its content.
-PANEL_RESIZE_SECONDS :: 0.3
+// The wide switch resizes over this long, so the pane grows with its content.
+PANEL_RESIZE_DURATION :: 300 * time.Millisecond
 
 State :: struct {
 	is_power_on:      bool,
 	is_comparing:     bool,
 	is_level_matched: bool,
 	is_wide:          bool,
-	is_panel_open:    bool,
 	is_sound_dirty:   bool,
 	is_solo_on:       bool,
 	tab:              string,
@@ -34,16 +32,12 @@ State :: struct {
 	solo_band:        Band_Ref,
 	is_plot_dragging: bool,
 	is_option_solo:   bool,
+	// The width the sheet draws at, or 0 before its first frame.
+	panel_width_pt:   f32,
 	tune_menu_role:   Layer_Role,
 	is_tune_menu_open: bool,
 	drag_start_frequency_hz: f64,
 	drag_start_gain_db:      f64,
-	// The size the window is animating toward, in points. Zero when it sits still.
-	resize_to:         f32,
-	resize_from:       f32,
-	resize_started_at: time.Tick,
-	// The width the sheet draws at, or 0 before the first walk.
-	panel_width_pt:    f32,
 }
 
 state: State
@@ -72,14 +66,10 @@ main :: proc() {
 	load_targets()
 	load_autoeq_index()
 
-	platform.make_status_item("goui", app.resource_path("icon16.png"))
-
 	engine.init(&audio_engine, to_sound())
 	if state.is_power_on do engine.start(&audio_engine)
 
-	window_config := to_panel_config()
-	window_config.is_menu_bar_app = true
-	app.run(window_config, frame)
+	app.run(to_panel_config(), frame)
 }
 
 // The menu bar's items: the power switch, the panel, and one row per Set with the playing one ticked.
@@ -106,7 +96,6 @@ build_status_menu :: proc() -> []platform.Menu_Item {
 	append(&items, platform.Menu_Item{id = "copy_sound", label = "Copy whole sound"})
 	append(&items, platform.Menu_Item{id = "restart_engine", label = "Restart engine"})
 	append(&items, platform.Menu_Item{id = "help", label = "Help"})
-	append(&items, platform.Menu_Item{id = "about", label = "About goui"})
 	append(&items, platform.Menu_Item{id = "update", label = "Update"})
 
 	return items[:]
@@ -145,13 +134,8 @@ to_auto_eq_text :: proc() -> string {
 frame :: proc() {
 	engine.tick(&audio_engine)
 
-	// The panel's close button closes its window, so the open state follows the window.
-	if !app.is_window_open(app.MAIN_WINDOW) do state.is_panel_open = false
-
-	platform.set_status_menu(build_status_menu())
-	platform.set_status_item_dimmed(!state.is_power_on)
-
-	if platform.is_status_clicked() do toggle_panel()
+	goui_item := app.status_item("goui", "icon16.png", "goui", build_status_menu(), is_dimmed = !state.is_power_on)
+	if goui_item.is_activated do show_panel()
 
 	if ui.is_menu_picked("turn_goui_off") {
 		set_power(!state.is_power_on)
@@ -165,7 +149,6 @@ frame :: proc() {
 	if ui.is_menu_picked("wide_panel") {
 		state.is_wide = !state.is_wide
 		mark_storage_dirty()
-		rebuild_panel()
 	}
 	if ui.is_menu_picked("find_headphone") {
 		state.tab = "library"
@@ -176,18 +159,15 @@ frame :: proc() {
 	}
 	if ui.is_menu_picked("copy_sound") do platform.set_clipboard(to_auto_eq_text())
 	if ui.is_menu_picked("restart_engine") do engine.restart_by_hand(&audio_engine)
-	if ui.is_menu_picked("help") do platform.open_url("https://goui.mwyndham.dev/mac")
-	if ui.is_menu_picked("about") do platform.show_about_panel()
-	if ui.is_menu_picked("update") do platform.open_url("https://goui.mwyndham.dev/mac#install")
+	if ui.is_menu_picked("help") do app.open_url("https://goui.mwyndham.dev/mac")
+	if ui.is_menu_picked("update") do app.open_url("https://goui.mwyndham.dev/mac#install")
 
 	poll_set_request()
 
 	build_spectrum_bars()
+	tick_panel_width()
 	build_panel()
 	plot_state.hovered_layer, plot_state.hovered_layer_next = plot_state.hovered_layer_next, -1
-
-	// The sheet walks to its wanted width, and the clicks beside it go to the windows below.
-	tick_panel_resize()
 
 	if state.is_sound_dirty {
 		state.is_sound_dirty = false
@@ -198,9 +178,10 @@ frame :: proc() {
 	save_pending_state()
 
 	// A frame timed 16 ms after the last one waits for a refresh too, so the panel asks for every refresh.
-	if state.is_panel_open && !platform.is_headless() {
+	is_panel_open := app.is_window_open(app.MAIN_WINDOW)
+	if is_panel_open && !platform.is_headless() {
 		ui.request_frame()
-	} else if state.is_panel_open {
+	} else if is_panel_open {
 		ui.request_frame_after(16 * time.Millisecond)
 	} else if state.is_power_on {
 		ui.request_frame_after(100 * time.Millisecond)
@@ -218,48 +199,8 @@ set_power :: proc(is_on: bool) {
 	mark_sound_file_dirty()
 }
 
-toggle_panel :: proc() {
-	if state.is_panel_open {
-		app.hide_window(app.MAIN_WINDOW)
-		state.is_panel_open = false
-		return
-	}
-
-	show_panel()
-}
-
 show_panel :: proc() {
 	app.open_window(app.MAIN_WINDOW, to_panel_config(), frame)
-	if origin, ok := to_panel_origin(to_panel_config().size.x); ok do app.place_window(app.MAIN_WINDOW, origin)
-	state.is_panel_open = true
-}
-
-rebuild_panel :: proc() {
-	state.resize_from = read_panel_width()
-	state.resize_to = to_panel_width(state.is_wide)
-	state.resize_started_at = time.tick_now()
-}
-
-// The sheet walks to its wanted width over PANEL_RESIZE_SECONDS, timed by the clock so a late
-// frame covers more ground instead of more frames covering the same ground twice.
-tick_panel_resize :: proc() {
-	window := ui.window_size()
-	app.set_window_hit_rect(app.MAIN_WINDOW, {window.x - read_panel_width(), 0, window.x, window.y})
-
-	if state.resize_to == 0 do return
-
-	now := time.tick_now()
-	elapsed_seconds := time.duration_seconds(time.tick_diff(state.resize_started_at, now))
-	share := clamp(elapsed_seconds / PANEL_RESIZE_SECONDS, 0, 1)
-	if platform.is_headless() do share = 1
-
-	// Whole points keep the sheet's edge on a pixel, instead of flickering between two.
-	next := math.round(state.resize_from + (state.resize_to - state.resize_from) * f32(share))
-
-	state.panel_width_pt = next
-	if share >= 1 do state.resize_to = 0
-
-	ui.request_frame()
 }
 
 to_panel_config :: proc() -> app.Config {
@@ -270,8 +211,10 @@ to_panel_config :: proc() -> app.Config {
 		title = "goui",
 		size = {PANEL_WIDE_WIDTH_PT, height},
 		min_size = {PANEL_WIDE_WIDTH_PT, PANEL_NARROW_HEIGHT_PT},
-		kind = .Panel,
+		kind = .Status_Panel,
+		is_hidden = true,
 		is_blurred = true,
+		activation = .Accessory,
 	}
 }
 
@@ -279,23 +222,15 @@ to_panel_width :: proc(is_wide: bool) -> f32 {
 	return PANEL_WIDE_WIDTH_PT if is_wide else PANEL_NARROW_WIDTH_PT
 }
 
-// The panel's top left: its right edge under the item's, its top edge under the menu bar.
-// The rect holds x, y, width and height.
+// The sheet springs to its wanted width. Whole points keep its edge on a pixel.
+tick_panel_width :: proc() {
+	motion := ui.Motion{duration = PANEL_RESIZE_DURATION}
+	state.panel_width_pt = math.round(ui.animate("panel_width", to_panel_width(state.is_wide), motion))
+}
+
 // The sheet keeps to the window's right edge, under the menu bar item.
 read_panel_width :: proc() -> f32 {
 	if state.panel_width_pt > 0 do return state.panel_width_pt
 
 	return to_panel_width(state.is_wide)
-}
-
-to_panel_origin :: proc(panel_width: f32) -> ([2]f32, bool) {
-	item, ok := platform.status_item_rect()
-	if !ok do return {}, false
-	item_x, item_y, item_width, item_height := item[0], item[1], item[2], item[3]
-
-	return {
-			item_x + item_width - panel_width,
-			item_y + item_height + PANEL_GAP_PT,
-		},
-		true
 }

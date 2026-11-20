@@ -42,6 +42,8 @@ Window_Kind :: enum {
 	Normal,
 	// Floats over every app's windows, leaving the keyboard with the app in front.
 	Panel,
+	// A borderless panel under the first status item. It takes the keyboard as it shows.
+	Status_Panel,
 }
 
 Native_Window :: struct {
@@ -57,6 +59,10 @@ Native_Window :: struct {
 	kind:                   Window_Kind,
 	// Set by its close button, ⌘W, or close_window. A closed window runs no more frames.
 	is_closed:              bool,
+	// Set by hide_window. A hidden window keeps running its frames.
+	is_hidden:              bool,
+	// Set by set_mouse_through. Clicks pass to the window below.
+	is_mouse_through:       bool,
 	_view:                  ^NS.View,
 	_input_view:            ^NS.View,
 	_display_link:          ^Display_Link,
@@ -87,26 +93,24 @@ Native_Window :: struct {
 }
 
 _state: struct {
-	app:             ^NS.Application,
+	app:           ^NS.Application,
 	// The target for menu actions and appearance notifications.
-	target:          ^_Target,
-	windows:         [dynamic]^Native_Window,
+	target:  ^_Target,
+	windows: [dynamic]^Native_Window,
 	// The window whose frame is running; window-less calls act on it.
-	current:         ^Native_Window,
-	is_accessory:    bool,
-	// The app runs from its menu bar, so it outlives its last Normal window.
-	is_menu_bar_app: bool,
-	is_quitting:     bool,
-	odin_context:    runtime.Context,
+	current:       ^Native_Window,
+	is_accessory: bool,
+	activation:   Activation,
+	app_name:     string,
+	is_quitting:   bool,
+	odin_context:  runtime.Context,
 	// Windows, their events and the date formatters live past the frame that made them.
-	allocator:       runtime.Allocator,
+	allocator: runtime.Allocator,
 }
 
 @(init)
 _start_platform :: proc "contextless" () {
-	_state.allocator = {
-		procedure = runtime.heap_allocator_proc,
-	}
+	_state.allocator = {procedure = runtime.heap_allocator_proc}
 	_state.windows.allocator = _state.allocator
 }
 
@@ -138,25 +142,38 @@ use_window :: proc "contextless" (window: ^Native_Window) {
 
 // Brings an open window forward; a panel without bringing the app forward.
 bring_to_front :: proc(window: ^Native_Window) {
-	if _headless.is_on || window.is_closed do return
+	if window.is_closed do return
 
-	if window.kind == .Panel {
+	window.is_hidden = false
+	// A hidden window drew its last frame before it hid, so every window draws again.
+	_request_every_frame()
+	if _headless.is_on do return
+
+	switch window.kind {
+	case .Panel:
 		objc_send(nil, window.ns_window, "orderFrontRegardless")
-		// A menu bar panel takes the keys as it opens, so its text fields take typing at once.
-		if _state.is_menu_bar_app do objc_send(nil, window.ns_window, "makeKeyWindow")
 		return
+	case .Status_Panel:
+		_place_status_panel(window)
+		objc_send(nil, window.ns_window, "orderFrontRegardless")
+		objc_send(nil, window.ns_window, "makeKeyWindow")
+		return
+	case .Normal:
 	}
 
 	window.ns_window->makeKeyAndOrderFront(nil)
 	_state.app->activate()
 }
 
-// Hides the window without closing it, as a menu bar app hides its panel between clicks on its
-// item. app.open_window brings it back.
+// Orders the window out. bring_to_front shows it again.
 hide_window :: proc(window: ^Native_Window) {
-	if _headless.is_on || window.is_closed do return
+	if window.is_closed || window.is_hidden do return
 
-	objc_send(nil, window.ns_window, "orderOut:", rawptr(nil))
+	window.is_hidden = true
+	// The panel takes clicks again when it shows, until its first frame reads the pointer.
+	set_mouse_through(window, false)
+	if !_headless.is_on do objc_send(nil, window.ns_window, "orderOut:", rawptr(nil))
+	_request_every_frame()
 }
 
 // True while the window whose frame runs has the keyboard, and always true with no screen.
@@ -259,41 +276,6 @@ _Target_timerFired :: proc "c" (self: ^_Target, timer: NS.id) {
 	_request_frame_of(window)
 }
 
-// A left click asks the app for a frame. A right click opens the item's menu.
-@(objc_type = _Target, objc_implement, objc_name = "statusClicked", objc_selector = "statusClicked:")
-_Target_statusClicked :: proc "c" (self: ^_Target, button: NS.id) {
-	context = _state.odin_context
-
-	if objc_send(NS.UInteger, objc_send(^NS.Event, _state.app, "currentEvent"), "type") ==
-	   _RIGHT_MOUSE_DOWN {
-		_pop_up_status_menu()
-		return
-	}
-
-	_status.is_clicked = true
-	window := _find_key_window()
-	if window == nil && len(_state.windows) > 0 do window = _state.windows[0]
-	if window != nil do _request_frame_of(window)
-}
-
-@(objc_type = _Target, objc_implement, objc_name = "statusPick", objc_selector = "statusPick:")
-_Target_statusPick :: proc "c" (self: ^_Target, item: ^NS.MenuItem) {
-	context = _state.odin_context
-
-	index := int(objc_send(NS.Integer, item, "tag"))
-	if index < 0 || index >= len(_status.picks) do return
-
-	window := _find_key_window()
-	if window == nil && len(_state.windows) > 0 do window = _state.windows[0]
-	if window == nil do return
-
-	append(
-		&window.events,
-		Menu_Pick{strings.clone(_status.picks[index], _event_allocator(window))},
-	)
-	_request_frame_of(window)
-}
-
 // A key let go in another window never reaches this one, so the keys held here go up at once.
 @(objc_type = _Target, objc_implement, objc_name = "windowDidResignKey", objc_selector = "windowDidResignKey:")
 _Target_windowDidResignKey :: proc "c" (self: ^_Target, notification: NS.id) {
@@ -304,6 +286,9 @@ _Target_windowDidResignKey :: proc "c" (self: ^_Target, notification: NS.id) {
 	for key in window.down_keys do append(&window.events, Key_Release{Key(key)})
 	window.down_keys = {}
 	_request_frame_of(window)
+
+	// A status panel closes as a menu does, on a click outside it.
+	if window.kind == .Status_Panel do hide_window(window)
 }
 
 @(objc_type = _Target, objc_implement, objc_name = "windowDidResize", objc_selector = "windowDidResize:")
@@ -338,10 +323,7 @@ _Target_menuKey :: proc "c" (self: ^_Target, item: ^NS.MenuItem) {
 
 	key := objc_send(^NS.String, item, "keyEquivalent")->odinString()
 	key_code := Key(objc_send(NS.Integer, item, "tag"))
-	append(
-		&window.events,
-		Key_Press{key_code, strings.clone(key, _event_allocator(window)), {.Command}},
-	)
+	append(&window.events, Key_Press{key_code, strings.clone(key, _event_allocator(window)), {.Command}})
 	_request_frame_of(window)
 }
 
@@ -349,18 +331,44 @@ _Target_menuKey :: proc "c" (self: ^_Target, item: ^NS.MenuItem) {
 @(objc_type = _Target, objc_implement, objc_name = "menuPick", objc_selector = "menuPick:")
 _Target_menuPick :: proc "c" (self: ^_Target, item: ^NS.MenuItem) {
 	context = _state.odin_context
-	index := int(objc_send(NS.Integer, item, "tag"))
-	if index < 0 || index >= len(_app_menu.items) do return
+	id := objc_send(^NS.String, item, "representedObject")
+	if id == nil do return
 
 	window := _find_key_window()
 	if window == nil && len(_state.windows) > 0 do window = _state.windows[0]
 	if window == nil do return
 
-	append(
-		&window.events,
-		Menu_Pick{strings.clone(_app_menu.items[index].id, _event_allocator(window))},
-	)
+	append(&window.events, Menu_Pick{strings.clone(id->odinString(), _event_allocator(window))})
 	_request_frame_of(window)
+}
+
+// A click on the item closes its open panel, and takes no is_activated with it.
+@(objc_type = _Target, objc_implement, objc_name = "statusClicked", objc_selector = "statusClicked:")
+_Target_statusClicked :: proc "c" (self: ^_Target, button: NS.id) {
+	context = _state.odin_context
+	status := _find_status_by_button(button)
+	if status == nil do return
+
+	event := objc_send(^NS.Event, _state.app, "currentEvent")
+	is_secondary := objc_send(NS.UInteger, event, "type") == _RIGHT_MOUSE_DOWN || .Control in event->modifierFlags()
+	if is_secondary && status.menu != nil {
+		objc_send(nil, status.item, "popUpStatusItemMenu:", status.menu)
+		return
+	}
+
+	if panel := _find_shown_status_panel(); panel != nil {
+		hide_window(panel)
+		return
+	}
+
+	status.is_clicked = true
+	_request_frame_of(status.owner)
+}
+
+@(objc_type = _Target, objc_implement, objc_name = "statusAbout", objc_selector = "statusAbout:")
+_Target_statusAbout :: proc "c" (self: ^_Target, item: NS.id) {
+	context = _state.odin_context
+	show_about()
 }
 
 @(objc_type = _Target, objc_implement, objc_name = "menuQuit", objc_selector = "menuQuit:")

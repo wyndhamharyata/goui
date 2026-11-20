@@ -48,7 +48,6 @@ _run_frame :: proc() -> bool {
 begin_frame :: proc() -> (since_last: time.Duration) {
 	window := _current
 	free_all(context.temp_allocator)
-	_apply_pending_window_frame(window)
 	if window.id == MAIN_WINDOW do dev._apply_test_typing()
 
 	start := platform.now()
@@ -79,11 +78,14 @@ begin_frame :: proc() -> (since_last: time.Duration) {
 // Returns true while the window needs another frame.
 end_frame :: proc() -> bool {
 	window := _current
+	_hide_status_panel_on_escape(window)
 	dev.build_inspector()
 	ui._end_frame()
 	dev._read_inspector_tree()
 	if window._is_unseen do return true
 
+	platform.remove_unbuilt_status_items(native_window)
+	if window.kind == .Status_Panel do platform.set_mouse_through(native_window, ui._state._is_pointer_through)
 	_update_native_window()
 
 	is_bench_done := dev.end_frame(window._frame_start)
@@ -139,4 +141,10 @@ _to_logger :: proc() -> runtime.Logger {
 	if context.logger.procedure != runtime.default_logger_proc do return context.logger
 
 	return log.create_console_logger(.Warning)
+}
+
+// A status panel closes on Escape as a menu does, once no popover or field took the key.
+_hide_status_panel_on_escape :: proc(window: ^Window) {
+	is_escape_free := ui.is_key_pressed(.Escape) && kit._window.escape_frame != ui._state._frame_index
+	if window.kind == .Status_Panel && is_escape_free do platform.hide_window(native_window)
 }

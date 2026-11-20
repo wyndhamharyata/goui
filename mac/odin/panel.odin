@@ -16,10 +16,12 @@ PLOT_HEIGHT_WIDE_PT :: 270.0
 TAB_IDS := [3]string{"listen", "tune", "library"}
 TAB_LABELS := [3]string{"Listen", "Tune", "Library"}
 
+// The window keeps the wide size. A click beside a narrower sheet goes to the window below.
 build_panel :: proc() {
-	left_pt := ui.window_size().x - read_panel_width()
-	slot := ui.box("panel_slot", {width = ui.fill(), height = ui.fill(), padding = {left_pt, 0, 0, 0}})
-	if ui.scope(slot) do build_sheet()
+	if ui.row("panel_slot", {width = ui.fill(), height = ui.fill()}) {
+		ui.box("beside", {width = ui.fill(), height = ui.fill(), pointer = .Through})
+		if ui.col("sheet_slot", {width = ui.points(read_panel_width()), height = ui.fill()}) do build_sheet()
+	}
 }
 
 build_sheet :: proc() {
@@ -299,25 +301,28 @@ build_wide_pane :: proc(id, title: string, build: proc(), width_pt, share: f32) 
 
 // A thumb over a scrolling box's right edge, so the pane says there is more below.
 // The box holds the last frame's size and scroll, so the thumb follows one frame behind.
+// A thin bar on the right edge of scroller. A press or a drag on it scrolls there.
 build_scrollbar :: proc(scroller: ^ui.Box) {
-	track_height := scroller.size.y
-	scroll_height := max(scroller.content_size.y - scroller.size.y, 1)
-	if scroller.content_size.y <= scroller.size.y + 1 do return
+	track_length := scroller.size.y
+	offset, length := kit.to_scroll_thumb(scroller, track_length)
+	if length == 0 do return
 
-	thumb_height := max(track_height * scroller.size.y / scroller.content_size.y, 24)
-	thumb_top := scroller.scroll / scroll_height * (track_height - thumb_height)
-
-	ui.box(
+	track := ui.box(
 		"scrollbar",
-		{
-			flags       = {.Floating},
-			pos         = {scroller.size.x - 4, thumb_top},
-			width       = ui.points(3),
-			height      = ui.points(thumb_height),
-			corner_radius = 1.5,
-			bg          = kit.with_opacity(kit.colors.base_content, 0.3),
-		},
+		{flags = {.Floating}, pos = {scroller.size.x - 8, 0}, width = ui.points(8), height = ui.points(track_length)},
 	)
+	kit.as_scrollbar(track, scroller)
+	if ui.scope(track) {
+		thumb := ui.Style {
+			flags         = {.Floating},
+			pos           = {4, offset},
+			width         = ui.points(3),
+			height        = ui.points(length),
+			corner_radius = 1.5,
+			bg            = kit.with_opacity(kit.colors.base_content, 0.3),
+		}
+		ui.box("thumb", thumb)
+	}
 }
 
 build_tab_row :: proc(style: ui.Style = {}) {
@@ -360,10 +365,7 @@ build_footer :: proc() {
 		ui.box("", {width = ui.fill(), height = ui.points(1)})
 
 		wide := kit.toggle_chip("wide", &state.is_wide, "Wide")
-		if wide.is_changed {
-			mark_storage_dirty()
-			rebuild_panel()
-		}
+		if wide.is_changed do mark_storage_dirty()
 	}
 }
 

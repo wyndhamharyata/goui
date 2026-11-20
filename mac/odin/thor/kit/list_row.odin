@@ -40,7 +40,7 @@ nav_row :: proc(
 	return _build_row(id, selected, label, is_label_hidden, .Nav, 0, nil, style, icon, tone, icon_color)
 }
 
-// Selects as list_row does. The chevron, Right and Left set is_expanded^.
+// Selects as list_row does. The chevron, Right and Left set is_expanded^. icon is an SF Symbol, as on nav_row.
 // The app flattens open rows into a kit.list, so kit builds only the rows on screen.
 @(deferred_none = ui.pop_parent)
 tree_row :: proc(
@@ -51,8 +51,10 @@ tree_row :: proc(
 	is_expanded: ^bool,
 	is_label_hidden := false,
 	style: ui.Style = {},
+	icon := "",
+	icon_color: [4]f32 = {},
 ) -> bool {
-	return _build_row(id, selected, label, is_label_hidden, .Tree, depth, is_expanded, style)
+	return _build_row(id, selected, label, is_label_hidden, .Tree, depth, is_expanded, style, icon, icon_color = icon_color)
 }
 
 // A row with no children: the same look and indent as a tree_row, without its chevron.
@@ -64,8 +66,10 @@ tree_leaf :: proc(
 	depth: int,
 	is_label_hidden := false,
 	style: ui.Style = {},
+	icon := "",
+	icon_color: [4]f32 = {},
 ) -> bool {
-	return _build_row(id, selected, label, is_label_hidden, .Tree, depth, nil, style)
+	return _build_row(id, selected, label, is_label_hidden, .Tree, depth, nil, style, icon, icon_color = icon_color)
 }
 
 // The row's look before the app's style is merged over it.

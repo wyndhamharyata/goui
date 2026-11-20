@@ -2,9 +2,11 @@
 package main
 
 import "core:fmt"
+import "core:math"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
+import "thor/app"
 import "thor/kit"
 import "thor/platform"
 import "thor/ui"
@@ -16,7 +18,6 @@ BAND_DB_WIDTH_PT :: 40.0
 BAND_Q_WIDTH_PT :: 36.0
 BAND_SWITCH_WIDTH_PT :: 22.0
 BAND_COLUMN_GAP_PT :: 6.0
-STEPPER_WIDTH_PT :: 128.0
 
 build_tune_tab :: proc() {
 	build_band_table_head()
@@ -52,8 +53,8 @@ build_band_table_head :: proc() {
 	}
 }
 
-// A semitone, the step the frequency field takes: 2 ** (1 / 12).
-SEMITONE_RATIO :: 1.0594630943592953
+// The ratio of one step of the Q stepper.
+Q_STEP_RATIO :: 1.12
 
 // The plot numbers every band across the layers, so the table does the same.
 global_band_number :: proc(role: Layer_Role, index: int) -> int {
@@ -289,7 +290,7 @@ measure_my_ear :: proc() {
 		mark_playback_changed()
 	}
 
-	platform.open_url("https://eqbyear.com")
+	app.open_url("https://eqbyear.com")
 	kit.show_toast("My ear is off. Measure it in the browser.")
 }
 
@@ -316,8 +317,8 @@ paste_layer_text :: proc(role: Layer_Role) {
 }
 
 import_layer_file :: proc(role: Layer_Role) {
-	path := platform.open_file_panel()
-	if path == "" do return
+	path, is_chosen := app.choose_file("Choose an AutoEQ ParametricEQ file", []string{"txt"})
+	if !is_chosen do return
 
 	data, read_err := os.read_entire_file_from_path(path, context.temp_allocator)
 	if read_err != nil {
@@ -417,31 +418,25 @@ build_chosen_band_box :: proc() {
 			}
 		}
 
-		build_stepper_row("frequency", "Frequency", "Hz", fmt.tprintf("%.0f", band.frequency_hz), proc(direction: int) {
-			band, found := find_band(&config, state.chosen_band)
-			if !found do return
-			band.frequency_hz = clamp(
-				band.frequency_hz * (SEMITONE_RATIO if direction > 0 else 1 / SEMITONE_RATIO),
-				BAND_FREQUENCY_MIN_HZ,
-				BAND_FREQUENCY_MAX_HZ,
-			)
-			mark_sound_dirty()
-		})
+		// Frequency and Q step by a ratio, so their steppers count steps of that ratio.
+		semitones := f32(12 * math.log2(band.frequency_hz / BAND_FREQUENCY_MIN_HZ))
+		semitone_range := [2]f32{0, f32(12 * math.log2(BAND_FREQUENCY_MAX_HZ / BAND_FREQUENCY_MIN_HZ))}
+		frequency_text := fmt.tprintf("%.0f Hz", band.frequency_hz)
+		if build_band_stepper("frequency", "Frequency", &semitones, semitone_range, frequency_text) {
+			band.frequency_hz = BAND_FREQUENCY_MIN_HZ * math.pow(2, f64(semitones) / 12)
+		}
 		if band_has_gain(band.type) {
-			build_stepper_row("gain", "Gain", "dB", fmt.tprintf("%+.1f", band.gain_db), proc(direction: int) {
-				band, found := find_band(&config, state.chosen_band)
-				if !found do return
-				band.gain_db = clamp(band.gain_db + 0.5 * f64(direction), BAND_GAIN_MIN_DB, BAND_GAIN_MAX_DB)
-				mark_sound_dirty()
-			})
+			gain_db := f32(band.gain_db)
+			gain_text := fmt.tprintf("%+.1f dB", band.gain_db)
+			gain_range := [2]f32{f32(BAND_GAIN_MIN_DB), f32(BAND_GAIN_MAX_DB)}
+			if build_band_stepper("gain", "Gain", &gain_db, gain_range, gain_text, 0.5) do band.gain_db = f64(gain_db)
 		}
 		if band_has_q(band.type) {
-			build_stepper_row("q", "Q", "", fmt.tprintf("%.2f", band.q), proc(direction: int) {
-				band, found := find_band(&config, state.chosen_band)
-				if !found do return
-				band.q = clamp(band.q * (1.12 if direction > 0 else 1 / 1.12), BAND_Q_MIN, BAND_Q_MAX)
-				mark_sound_dirty()
-			})
+			q_steps := f32(math.ln(band.q) / math.ln(Q_STEP_RATIO))
+			q_range := [2]f32{f32(math.ln(BAND_Q_MIN) / math.ln(Q_STEP_RATIO)), f32(math.ln(BAND_Q_MAX) / math.ln(Q_STEP_RATIO))}
+			if build_band_stepper("q", "Q", &q_steps, q_range, fmt.tprintf("%.2f", band.q)) {
+				band.q = math.pow(Q_STEP_RATIO, f64(q_steps))
+			}
 		}
 	}
 }
@@ -462,20 +457,13 @@ build_type_select :: proc(band: ^Band) {
 }
 
 // One label, then the value between its two steps, as one control on the right edge.
-build_stepper_row :: proc(id, label, unit, value_text: string, on_step: proc(direction: int)) {
+build_band_stepper :: proc(id, label: string, value: ^f32, range: [2]f32, text: string, step: f32 = 1) -> bool {
+	is_changed := false
 	if ui.row(fmt.tprintf("step_%s", id), {width = ui.fill(), height = ui.points(24), align = .Center, gap = 8}) {
 		kit.text(label, width = ui.fill(), color = kit.with_opacity(kit.colors.base_content, 0.7))
-
-		stepper := ui.Style{width = ui.points(STEPPER_WIDTH_PT), height = ui.fill(), align = .Center, corner_radius = 6, border_color = kit.colors.line, border_width = 1}
-		if ui.row(fmt.tprintf("stepper_%s", id), stepper) {
-			minus := kit.button(fmt.tprintf("%s_minus", id), fmt.tprintf("Lower %s", label), "minus", variant = .Ghost, size = .Small, is_label_hidden = true)
-			if minus.is_activated do on_step(-1)
-
-			value := strings.trim_space(fmt.tprintf("%s %s", value_text, unit))
-			ui.box("", {width = ui.fill(), font_family = .Mono, font_size = 12, text_align = .Center}, value)
-
-			plus := kit.button(fmt.tprintf("%s_plus", id), fmt.tprintf("Raise %s", label), "plus", variant = .Ghost, size = .Small, is_label_hidden = true)
-			if plus.is_activated do on_step(1)
-		}
+		is_changed = kit.stepper(id, label, value, step, range, text = text).is_changed
 	}
+	if is_changed do mark_sound_dirty()
+
+	return is_changed
 }
