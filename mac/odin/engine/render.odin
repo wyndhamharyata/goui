@@ -29,28 +29,28 @@ Chain :: struct {
 
 Render_State :: struct {
 	// The app writes the chain the audio thread does not play, then publishes its number.
-	chains:          [2]Chain,
-	published_chain: i32,
-	settled_chain:   i32,
-	sample_rate_hz:  f64,
-	fade_frame_count: u32,
-	tap_channel_count: u32,
-	tap_buffer_index: u32,
+	chains:                 [2]Chain,
+	published_chain:        i32,
+	settled_chain:          i32,
+	sample_rate_hz:         f64,
+	fade_frame_count:       u32,
+	tap_channel_count:      u32,
+	tap_buffer_index:       u32,
 	// Only the audio thread reads and writes these three. fading_from_chain is -1 outside a fade.
-	playing_chain:     i32,
-	fading_from_chain: i32,
-	fade_frame:        u32,
-	callback_count:    u64,
-	clipped_sample_count: u64,
-	input_buffer_count:   u32,
+	playing_chain:          i32,
+	fading_from_chain:      i32,
+	fade_frame:             u32,
+	callback_count:         u64,
+	clipped_sample_count:   u64,
+	input_buffer_count:     u32,
 	tap_channel_count_seen: u32,
 	// Floats go through their bit pattern so the atomics stay lock-free.
-	input_peak_bits:  u32,
-	output_peak_bits: u32,
+	input_peak_bits:        u32,
+	output_peak_bits:       u32,
 	// The loudest tap sample since the watch last read it, so idle tells apart from a hang.
-	watch_peak_bits:  u32,
-	scope:            [SCOPE_FRAME_COUNT]u32,
-	scope_end:        u32,
+	watch_peak_bits:        u32,
+	scope:                  [SCOPE_FRAME_COUNT]u32,
+	scope_end:              u32,
 }
 
 Output_Buffer :: struct {
@@ -60,20 +60,20 @@ Output_Buffer :: struct {
 }
 
 load_bits :: proc(bits: ^u32) -> f32 {
-	return transmute(f32) intrinsics.atomic_load(bits)
+	return transmute(f32)intrinsics.atomic_load(bits)
 }
 
 store_bits :: proc(bits: ^u32, value: f32) {
-	intrinsics.atomic_store(bits, transmute(u32) value)
+	intrinsics.atomic_store(bits, transmute(u32)value)
 }
 
 exchange_bits :: proc(bits: ^u32, value: f32) -> f32 {
-	return transmute(f32) intrinsics.atomic_exchange(bits, transmute(u32) value)
+	return transmute(f32)intrinsics.atomic_exchange(bits, transmute(u32)value)
 }
 
 // A peak only rises. For non-negative floats the bit pattern keeps their order, so u32 compares do.
 raise_peak :: proc(bits: ^u32, value: f32) {
-	value_bits := transmute(u32) value
+	value_bits := transmute(u32)value
 	current := intrinsics.atomic_load(bits)
 
 	for value_bits > current {
@@ -135,15 +135,36 @@ new_biquad_row :: proc(band: Render_Band, sample_rate_hz: f64) -> Biquad_Row {
 			plus - (minus * cosine) - shelf_term,
 		)
 	case .Low_Pass:
-		return divide_by_a0((1 - cosine) / 2, 1 - cosine, (1 - cosine) / 2, 1 + alpha_q, -2 * cosine, 1 - alpha_q)
+		return divide_by_a0(
+			(1 - cosine) / 2,
+			1 - cosine,
+			(1 - cosine) / 2,
+			1 + alpha_q,
+			-2 * cosine,
+			1 - alpha_q,
+		)
 	case .High_Pass:
-		return divide_by_a0((1 + cosine) / 2, -(1 + cosine), (1 + cosine) / 2, 1 + alpha_q, -2 * cosine, 1 - alpha_q)
+		return divide_by_a0(
+			(1 + cosine) / 2,
+			-(1 + cosine),
+			(1 + cosine) / 2,
+			1 + alpha_q,
+			-2 * cosine,
+			1 - alpha_q,
+		)
 	case .Band_Pass:
 		return divide_by_a0(alpha_q, 0, -alpha_q, 1 + alpha_q, -2 * cosine, 1 - alpha_q)
 	case .Notch:
 		return divide_by_a0(1, -2 * cosine, 1, 1 + alpha_q, -2 * cosine, 1 - alpha_q)
 	case .All_Pass:
-		return divide_by_a0(1 - alpha_q, -2 * cosine, 1 + alpha_q, 1 + alpha_q, -2 * cosine, 1 - alpha_q)
+		return divide_by_a0(
+			1 - alpha_q,
+			-2 * cosine,
+			1 + alpha_q,
+			1 + alpha_q,
+			-2 * cosine,
+			1 - alpha_q,
+		)
 	}
 
 	return {b0 = 1}
@@ -177,7 +198,10 @@ render_state_create :: proc(
 	sample_rate_hz: f64,
 	tap_channel_count: u32,
 	tap_buffer_index: u32,
-) -> (state: ^Render_State, ok: bool) {
+) -> (
+	state: ^Render_State,
+	ok: bool,
+) {
 	if tap_channel_count < 1 || tap_channel_count > MAX_TAP_CHANNEL_COUNT do return nil, false
 	if len(bands) > MAX_BAND_COUNT do return nil, false
 	if !intrinsics.atomic_type_is_lock_free(u32) || !intrinsics.atomic_type_is_lock_free(u64) do return nil, false
@@ -271,7 +295,7 @@ render_read_scope :: proc(state: ^Render_State, samples: []f32) {
 	end := intrinsics.atomic_load(&state.scope_end)
 	for index in 0 ..< min(len(samples), SCOPE_FRAME_COUNT) {
 		entry := intrinsics.atomic_load(&state.scope[(end + u32(index)) % SCOPE_FRAME_COUNT])
-		samples[index] = transmute(f32) entry
+		samples[index] = transmute(f32)entry
 	}
 }
 
@@ -342,7 +366,11 @@ buffer_at :: proc(list: ^Audio_Buffer_List, index: u32) -> ^Audio_Buffer {
 }
 
 // Lowers frame_count to the shortest output buffer. Returns the buffers written to.
-describe_output :: proc(output: ^Audio_Buffer_List, buffers: []Output_Buffer, frame_count: ^u32) -> u32 {
+describe_output :: proc(
+	output: ^Audio_Buffer_List,
+	buffers: []Output_Buffer,
+	frame_count: ^u32,
+) -> u32 {
 	buffer_count := u32(0)
 	first_channel := u32(0)
 
@@ -355,7 +383,7 @@ describe_output :: proc(output: ^Audio_Buffer_List, buffers: []Output_Buffer, fr
 		if is_writable {
 			buffer_frame_count := buffer.byte_size / (channel_count * size_of(f32))
 			if buffer_frame_count < frame_count^ do frame_count^ = buffer_frame_count
-			buffers[buffer_count] = {cast([^]f32) buffer.data, channel_count, first_channel}
+			buffers[buffer_count] = {cast([^]f32)buffer.data, channel_count, first_channel}
 			buffer_count += 1
 		}
 		first_channel += channel_count
@@ -391,9 +419,9 @@ render_audio :: proc "c" (
 	output_time: rawptr,
 	client: rawptr,
 ) -> i32 {
-	state := cast(^Render_State) client
-	input_list := cast(^Audio_Buffer_List) input
-	output_list := cast(^Audio_Buffer_List) output
+	state := cast(^Render_State)client
+	input_list := cast(^Audio_Buffer_List)input
+	output_list := cast(^Audio_Buffer_List)output
 	// The audio thread allocates nothing, so the default context is only there for slice checks.
 	context = runtime.default_context()
 
@@ -415,12 +443,32 @@ render_audio :: proc "c" (
 	frame_count := tap.byte_size / (tap_channel_count * size_of(f32))
 	output_buffer_count := describe_output(output_list, output_buffers[:], &frame_count)
 	channel_count := min(tap_channel_count, state.tap_channel_count)
-	samples := cast([^]f32) tap.data
+	samples := cast([^]f32)tap.data
 	input_peak_linear := f32(0)
 	output_peak_linear := f32(0)
 	clipped_sample_count := u64(0)
 	scope_end := intrinsics.atomic_load(&state.scope_end)
 	processed: [MAX_TAP_CHANNEL_COUNT]f32
+
+	// Nothing playing sends silence through the tap. Filtering zeroes changes no sound, so skip the chain.
+	is_silent := true
+	for index in 0 ..< int(frame_count * tap_channel_count) {
+		if samples[index] != 0 {
+			is_silent = false
+			break
+		}
+	}
+
+	if is_silent {
+		for _ in 0 ..< frame_count {
+			intrinsics.atomic_store(&state.scope[scope_end], 0)
+			scope_end = (scope_end + 1) % SCOPE_FRAME_COUNT
+			advance_fade(state)
+		}
+		intrinsics.atomic_store(&state.scope_end, scope_end)
+
+		return 0
+	}
 
 	for frame in 0 ..< frame_count {
 		mono := f32(0)
@@ -431,7 +479,11 @@ render_audio :: proc "c" (
 			sample := samples[int((frame * tap_channel_count) + channel)]
 			result := run_chain(&state.chains[state.playing_chain], channel, f64(sample))
 			if is_fading {
-				fading_result := run_chain(&state.chains[state.fading_from_chain], channel, f64(sample))
+				fading_result := run_chain(
+					&state.chains[state.fading_from_chain],
+					channel,
+					f64(sample),
+				)
 				result = fading_result + ((result - fading_result) * fade_share)
 			}
 
@@ -444,7 +496,7 @@ render_audio :: proc "c" (
 		}
 
 		write_frame(output_buffers[:], output_buffer_count, frame, processed[:], channel_count)
-		intrinsics.atomic_store(&state.scope[scope_end], transmute(u32) (mono / f32(channel_count)))
+		intrinsics.atomic_store(&state.scope[scope_end], transmute(u32)(mono / f32(channel_count)))
 		scope_end = (scope_end + 1) % SCOPE_FRAME_COUNT
 		advance_fade(state)
 	}
