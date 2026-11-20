@@ -629,7 +629,10 @@ build_sets_page :: proc() {
 	kit.divider()
 
 	if ui.row("set_header", {width = ui.fill(), height = ui.points(LIBRARY_PAGES_HEIGHT_PT), align = .Center, gap = 8, padding = {12, 0, 12, 0}}) {
-		kit.text("", width = ui.fill())
+		// The Set that plays now, as the preset pages name the layer's sound.
+		playing := find_playing_set_name()
+		if playing == "" do playing = "No Set plays now"
+		kit.text(playing, width = ui.fill(), color = kit.with_opacity(kit.colors.base_content, 0.7))
 		save := kit.button("save_set", "Save as Set", size = .Small)
 		if save.is_activated {
 			blocker := list_set_save_blocker()
@@ -677,30 +680,20 @@ build_set_row :: proc(index: int) {
 	set := &sound_sets[index]
 	id := fmt.tprintf("set_%d", index)
 	is_open := library.open_set_name == set.name
+	was_open := is_open
 
 	library.row_pick = ""
-	if kit.list_row(id, &library.row_pick, set.name, is_label_hidden = true, style = {height = ui.points(LIBRARY_ROW_HEIGHT_PT)}) {
-		is_picked := library.row_pick == id
-
-		symbol := "chevron.down" if is_open else "chevron.right"
-		fold := kit.button(fmt.tprintf("%s_fold", id), "", symbol, variant = .Ghost, size = .Small)
-		fold.box.label = fmt.tprintf("%s presets", set.name)
-		if fold.is_activated {
-			if is_open do library.open_set_name = ""
-			else do library.open_set_name = set.name
-		}
-
-		if is_set_playing(set) {
-			kit.icon_box("checkmark", 12, kit.colors.primary, {width = ui.points(16)})
-		} else {
-			ui.box("", {width = ui.points(16)})
-		}
+	if kit.tree_row(id, &library.row_pick, set.name, 0, &is_open, is_label_hidden = true, style = {height = ui.points(LIBRARY_ROW_HEIGHT_PT)}) {
 		kit.text(set.name, width = ui.fill())
+		if is_set_playing(set) do kit.icon_box("checkmark", 12, kit.colors.primary, {width = ui.points(16)})
 
-		if is_picked do apply_set(set.name)
+		if library.row_pick == id do apply_set(set.name)
 		build_row_menu(id, set.name, .Delete_Set, .Headphone, set.name)
 	}
 
+	if is_open != was_open {
+		library.open_set_name = set.name if is_open else ""
+	}
 	if !is_open do return
 
 	for role in LAYER_ROLES {
@@ -708,6 +701,7 @@ build_set_row :: proc(index: int) {
 	}
 }
 
+// A Set's preset, under its name: the layer's colour where the chevron is, the preset in line with the Set's name.
 build_set_slot_row :: proc(role: Layer_Role, preset_name: string) {
 	_, has_preset := find_preset(role, preset_name)
 	label := preset_name
@@ -715,10 +709,12 @@ build_set_slot_row :: proc(role: Layer_Role, preset_name: string) {
 
 	if ui.row(
 		fmt.tprintf("set_slot_%d_%s", int(role), preset_name),
-		{width = ui.fill(), height = ui.points(24), align = .Center, gap = 8, padding = {40, 0, 8, 0}},
+		{width = ui.fill(), height = ui.points(22), align = .Center, gap = 4, padding = {6, 0, 12, 0}},
 	) {
-		ui.box("", {width = ui.points(3), height = ui.points(13), corner_radius = 1.5, bg = layer_color(role)})
-		kit.text(label, width = ui.fill(), color = kit.with_opacity(kit.colors.base_content, 0.7))
+		if ui.row("", {width = ui.points(14), justify = .Center}) {
+			ui.box("", {width = ui.points(3), height = ui.points(12), corner_radius = 1.5, bg = LAYER_TINTS[int(role)]})
+		}
+		kit.text(label, width = ui.fill(), font_size = 12, color = kit.with_opacity(kit.colors.base_content, 0.6))
 		if preset_name != "" && !has_preset do kit.badge("Missing", .Error, size = .Small)
 	}
 }
