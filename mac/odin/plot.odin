@@ -51,9 +51,14 @@ plot_state: struct {
 }
 
 Plot_Paint :: struct {
-	range_hz:   [2]f64,
-	samples_hz: [PLOT_CURVE_POINT_COUNT]f64,
-	samples_db: [PLOT_CURVE_POINT_COUNT]f64,
+	range_hz:        [2]f64,
+	samples_hz:      [PLOT_CURVE_POINT_COUNT]f64,
+	samples_db:      [PLOT_CURVE_POINT_COUNT]f64,
+	// Each on layer's own curve, dashed under the total. A/B, solo and the power switch draw none.
+	layer_samples_db: [3][PLOT_CURVE_POINT_COUNT]f64,
+	has_layer_curve: [3]bool,
+	// Off draws a flat grey line. A/B draws the curve in grey, so it shows what the EQ would play.
+	is_curve_grey:   bool,
 }
 
 build_plot :: proc() {
@@ -143,26 +148,40 @@ handle_plot_input :: proc(plot: ^ui.Box) {
 }
 
 build_plot_samples :: proc(paint: ^Plot_Paint) {
-	played := list_played_bands(&config)
-
 	for index in 0 ..< PLOT_CURVE_POINT_COUNT {
 		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
-		frequency_hz := paint.range_hz[0] * math.pow(paint.range_hz[1] / paint.range_hz[0], f64(share))
-		paint.samples_hz[index] = frequency_hz
-		paint.samples_db[index] = 0
+		paint.samples_hz[index] = paint.range_hz[0] * math.pow(paint.range_hz[1] / paint.range_hz[0], f64(share))
 	}
 
-	// Each band answers all the frequencies in one call, which works out its filter once.
-	magnitudes := make([dynamic]f64, PLOT_CURVE_POINT_COUNT, context.temp_allocator)
+	paint.is_curve_grey = !state.is_power_on || state.is_comparing
+	if state.is_power_on do add_band_responses(paint, list_played_bands(&config), &paint.samples_db)
 
-	for band in played {
+	is_layer_shown := state.is_power_on && !state.is_comparing && !state.is_solo_on
+	if !is_layer_shown do return
+
+	for role in LAYER_ROLES {
+		slot := &config.layers[int(role)]
+		if !slot.has_layer || !slot.layer.on do continue
+
+		bands := make([dynamic]engine.Band, 0, len(slot.layer.bands), context.temp_allocator)
+		for band in slot.layer.bands {
+			if band.on do append(&bands, to_config_band(band))
+		}
+		paint.has_layer_curve[int(role)] = true
+		add_band_responses(paint, bands[:], &paint.layer_samples_db[int(role)])
+	}
+}
+
+// Each band answers all the frequencies in one call, which works out its filter once.
+add_band_responses :: proc(paint: ^Plot_Paint, bands: []engine.Band, samples_db: ^[PLOT_CURVE_POINT_COUNT]f64) {
+	magnitudes := make([]f64, PLOT_CURVE_POINT_COUNT, context.temp_allocator)
+
+	for band in bands {
 		render_band, ok, _ := engine.to_render_band(band)
 		if !ok do continue
 
-		engine.render_band_response(render_band, 48_000, paint.samples_hz[:], magnitudes[:])
-		for index in 0 ..< PLOT_CURVE_POINT_COUNT {
-			paint.samples_db[index] += 20 * math.log10(max(magnitudes[index], 1e-9))
-		}
+		engine.render_band_response(render_band, 48_000, paint.samples_hz[:], magnitudes)
+		for index in 0 ..< PLOT_CURVE_POINT_COUNT do samples_db[index] += 20 * math.log10(max(magnitudes[index], 1e-9))
 	}
 }
 
@@ -367,22 +386,40 @@ draw_grid :: proc(rect_px, clip_px: [4]f32, opacity: f32, range_hz: [2]f64) {
 }
 
 draw_curve :: proc(rect_px, clip_px: [4]f32, opacity: f32, paint: ^Plot_Paint) {
+	for role in LAYER_ROLES {
+		if !paint.has_layer_curve[int(role)] do continue
+
+		color := kit.with_opacity(layer_color(role), 0.85 * opacity)
+		draw_samples(rect_px, clip_px, &paint.layer_samples_db[int(role)], 1.5, color, {4, 3})
+	}
+
+	if paint.is_curve_grey {
+		grey := kit.with_opacity(kit.colors.base_content, 0.45 * opacity)
+		draw_samples(rect_px, clip_px, &paint.samples_db, PLOT_CURVE_THICKNESS_PT, grey, {2, 4})
+		return
+	}
+
 	// The acid of goui's icon marks the played curve, and nothing else in the panel.
-	// The stroke is opaque, so the segments that overlap at their joints draw as one line.
-	curve_color := kit.with_opacity(kit.to_color(0xd4ff3fff), opacity)
-	shadow := [4]f32{0.0, 0.0, 0.0, 0.5 * opacity}
+	shadow_px := [4]f32{rect_px.x, rect_px.y + 1, rect_px.z, rect_px.w + 1}
+	draw_samples(shadow_px, clip_px, &paint.samples_db, PLOT_CURVE_THICKNESS_PT, {0, 0, 0, 0.5 * opacity}, {})
+	draw_samples(rect_px, clip_px, &paint.samples_db, PLOT_CURVE_THICKNESS_PT, kit.with_opacity(kit.to_color(0xd4ff3fff), opacity), {})
+}
 
-	previous_x := rect_px.x
-	previous_y := to_db_px(paint.samples_db[0], rect_px)
+// dash_pt is the length drawn, then the length left out, in points. Zero draws one solid line.
+draw_samples :: proc(rect_px, clip_px: [4]f32, samples_db: ^[PLOT_CURVE_POINT_COUNT]f64, thickness_pt: f32, color: [4]f32, dash_pt: [2]f32) {
+	dash_px := [2]f32{ui.to_px(dash_pt[0]), ui.to_px(dash_pt[1])}
+	period_px := dash_px[0] + dash_px[1]
+	walked_px: f32 = 0
 
+	previous := [2]f32{rect_px.x, to_db_px(samples_db[0], rect_px)}
 	for index in 1 ..< PLOT_CURVE_POINT_COUNT {
 		share := f32(index) / f32(PLOT_CURVE_POINT_COUNT - 1)
-		x := rect_px.x + share * (rect_px.z - rect_px.x)
-		y := to_db_px(paint.samples_db[index], rect_px)
+		next := [2]f32{rect_px.x + share * (rect_px.z - rect_px.x), to_db_px(samples_db[index], rect_px)}
+		is_drawn := period_px == 0 || math.mod(walked_px, period_px) < dash_px[0]
 
-		push_line({previous_x, previous_y + 1}, {x, y + 1}, ui.to_px(PLOT_CURVE_THICKNESS_PT), shadow, clip_px)
-		push_line({previous_x, previous_y}, {x, y}, ui.to_px(PLOT_CURVE_THICKNESS_PT), curve_color, clip_px)
-		previous_x, previous_y = x, y
+		if is_drawn do push_line(previous, next, ui.to_px(thickness_pt), color, clip_px)
+		walked_px += math.sqrt((next.x - previous.x) * (next.x - previous.x) + (next.y - previous.y) * (next.y - previous.y))
+		previous = next
 	}
 }
 
