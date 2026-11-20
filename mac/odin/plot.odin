@@ -169,7 +169,8 @@ build_plot_samples :: proc(paint: ^Plot_Paint) {
 // The curve as short floating segments, drawn in the UI's own coordinates.
 // The axis labels and the point numbers sit over the curve as floating text boxes.
 build_plot_labels :: proc(plot: ^ui.Box) {
-	size := plot.size
+	// plot.size is last frame's, which lags the walking sheet by a frame.
+	size := plot_box_size()
 	dim := kit.with_opacity(kit.colors.base_content, 0.7)
 
 	chart_height := size.y - PLOT_LABEL_GUTTER_PT
