@@ -216,10 +216,6 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 		)
 	}
 
-	// Two bands near the same place would print their numbers on top of each other.
-	placed: [32][2]f32
-	placed_count := 0
-
 	band_number := 0
 	for role in LAYER_ROLES {
 		slot := &config.layers[int(role)]
@@ -228,18 +224,9 @@ build_plot_labels :: proc(plot: ^ui.Box) {
 		for band in slot.layer.bands {
 			band_number += 1
 			share := f32(math.ln(band.frequency_hz / range_hz[0]) / math.ln(range_hz[1] / range_hz[0]))
-			x := clamp(share * size.x, 12, size.x - 12)
+			x := clamp(share * size.x, PLOT_POINT_RADIUS_PT, size.x - PLOT_POINT_RADIUS_PT)
 			share_db := f32((band.gain_db - PLOT_MIN_DB) / (PLOT_MAX_DB - PLOT_MIN_DB))
-			y := clamp((1 - share_db) * (size.y - PLOT_LABEL_GUTTER_PT), 26, size.y - PLOT_LABEL_GUTTER_PT - 8)
-
-			for previous in placed[:placed_count] {
-				is_crowded := abs(x - previous.x) < 12 && abs(y - previous.y) < 12
-				if is_crowded do y = max(previous.y - 11, 26)
-			}
-			if placed_count < len(placed) {
-				placed[placed_count] = {x, y}
-				placed_count += 1
-			}
+			y := clamp((1 - share_db) * chart_height, PLOT_POINT_RADIUS_PT, chart_height - PLOT_POINT_RADIUS_PT)
 
 			number_color := kit.colors.base_content
 			if !slot.layer.on || !band.on do number_color = kit.with_opacity(kit.colors.base_content, 0.45)
