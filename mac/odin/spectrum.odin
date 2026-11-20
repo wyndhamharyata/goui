@@ -11,7 +11,8 @@ SPECTRUM_FLOOR_DB :: -96.0
 // A full-scale sine reads 0 dB at its peak bin after the Hann window.
 SPECTRUM_FULL_SCALE :: f32(SPECTRUM_SIZE) / 4
 // Each frame moves this share of the way to the new reading, so the bars glide.
-SPECTRUM_BLEND :: 0.12
+// The panel runs at 30 fps, twice as slow as before, so the share doubles to keep the same glide.
+SPECTRUM_BLEND :: 0.23
 TWO_PI_F32 :: f32(6.283185307179586)
 
 Spectrum :: struct {
