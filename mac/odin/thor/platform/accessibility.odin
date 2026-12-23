@@ -62,6 +62,8 @@ _Accessibility :: struct {
 	elements:  map[u64]^NS.Object,
 	// A hash of what each element last showed, so a change posts a notification.
 	shown:     map[u64]u64,
+	// Where each element last sat, so a frame that moves nothing sends nothing to AppKit.
+	placed_at: map[u64]_Element_Place,
 	// Every element in build order with its screen rect, for hit testing.
 	placed:    [dynamic]_Placed_Element,
 	top:       ^NS.Array,
@@ -74,6 +76,11 @@ _Accessibility :: struct {
 _Element_Info :: struct {
 	key:  u64,
 	role: Role,
+}
+
+_Element_Place :: struct {
+	frame:  NS.Rect,
+	parent: rawptr,
 }
 
 _Placed_Element :: struct {
@@ -93,8 +100,11 @@ update_a11y :: proc(window: ^Native_Window, nodes: []Accessibility_Node, focused
 
 	elements, children, top, layout, focused := _build_elements(window, state, nodes, focused_key)
 
-	_set_element_children(elements, children)
-	_set_top_elements(state, top)
+	// The layout hash covers each key and its parent in order, so the same hash means the same children.
+	if layout != state.layout {
+		_set_element_children(elements, children)
+		_set_top_elements(state, top)
+	}
 	_set_focused_element(window, state, focused)
 	_release_gone_elements(state, nodes)
 
@@ -133,15 +143,21 @@ _build_elements :: proc(
 		rect := _to_screen_rect(window, node.rect)
 		outline := rect
 		if node.outline != {} do outline = _to_screen_rect(window, node.outline)
-		objc_send(nil, element, "setAccessibilityFrame:", outline)
 		append(&state.placed, _Placed_Element{element, rect})
 
+		parent := rawptr(window._view)
 		if node.parent >= 0 {
-			objc_send(nil, element, "setAccessibilityParent:", elements[node.parent])
+			parent = elements[node.parent]
 			append(&children[node.parent], element)
 		} else {
-			objc_send(nil, element, "setAccessibilityParent:", window._view)
 			append(&top, element)
+		}
+
+		place := _Element_Place{outline, parent}
+		if was, has_was := state.placed_at[node.key]; !has_was || was != place {
+			objc_send(nil, element, "setAccessibilityFrame:", outline)
+			objc_send(nil, element, "setAccessibilityParent:", parent)
+			state.placed_at[node.key] = place
 		}
 		if node.key == focused_key && focused_key != 0 do focused = element
 
@@ -214,6 +230,7 @@ _release_gone_elements :: proc(state: ^_Accessibility, nodes: []Accessibility_No
 		element->release()
 		delete_key(&state.elements, key)
 		delete_key(&state.shown, key)
+		delete_key(&state.placed_at, key)
 	}
 }
 
@@ -344,6 +361,7 @@ _release_a11y :: proc(window: ^Native_Window) {
 	if state.top != nil do state.top->release()
 	delete(state.elements)
 	delete(state.shown)
+	delete(state.placed_at)
 	delete(state.placed)
 	delete(state.info)
 	state^ = {}

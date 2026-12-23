@@ -4,9 +4,13 @@ package main
 import "core:fmt"
 import "core:os"
 import "core:strings"
+import "core:time"
 
 SET_REQUEST_FILE_NAME :: "set-requests/set-request"
 set_request_has_started := false
+set_request_read_at: time.Tick
+// `goui set` waits 3 seconds for pickup, so reading the file 4 times a second is enough.
+SET_REQUEST_READ_SECONDS :: 0.25
 
 // Runs each frame. A request from before this launch is stale and is dropped without a word.
 poll_set_request :: proc() {
@@ -17,6 +21,10 @@ poll_set_request :: proc() {
 		if os.exists(path) do _ = os.remove(path)
 		return
 	}
+
+	now := time.tick_now()
+	if time.duration_seconds(time.tick_diff(set_request_read_at, now)) < SET_REQUEST_READ_SECONDS do return
+	set_request_read_at = now
 
 	data, read_err := os.read_entire_file_from_path(path, context.temp_allocator)
 	if read_err != nil do return

@@ -581,7 +581,7 @@ build_preset_save_button :: proc(role: Layer_Role) {
 
 	if library.is_naming_preset && library.naming_role == role {
 		if kit.popover("preset_name", &library.is_naming_preset, save.box, width = ui.points(220)) {
-			if ui.col("preset_name_form", {gap = 8}) {
+			if ui.col("preset_name_form", {width = ui.fill(), gap = 8}) {
 				kit.text_field("preset_name_field", &library.preset_input, "Name", size = .Small)
 				save_name := kit.button("preset_name_save", "Save", size = .Small)
 				if library.preset_input.is_submitted || save_name.is_activated do save_named_preset(role)
@@ -648,7 +648,7 @@ build_sets_page :: proc() {
 
 		if library.is_naming_set {
 			if kit.popover("set_name", &library.is_naming_set, save.box, width = ui.points(220)) {
-				if ui.col("set_name_form", {gap = 8}) {
+				if ui.col("set_name_form", {width = ui.fill(), gap = 8}) {
 					kit.text_field("set_name_field", &library.set_input, "Name", size = .Small)
 					save_name := kit.button("set_name_save", "Save", size = .Small)
 					if library.set_input.is_submitted || save_name.is_activated do save_named_set()

@@ -327,7 +327,7 @@ handle_changes :: proc(engine: ^Engine) {
 }
 
 watch_callbacks :: proc(engine: ^Engine) {
-	if time.tick_diff(engine.watch_at, time.tick_now()) > 0 do return
+	if time.tick_diff(time.tick_now(), engine.watch_at) > 0 do return
 
 	count := render_read_callback_count(engine.path.render)
 	// The peak is read every window, so a stall is judged on this window's sound alone.
@@ -336,7 +336,7 @@ watch_callbacks :: proc(engine: ^Engine) {
 	if count != engine.watched_callback_count {
 		engine.silent_watch_count = 0
 		engine.watched_callback_count = count
-		engine.watch_at = time.tick_add(engine.watch_at, time.Duration(CALLBACK_WATCH_SECONDS * f64(time.Second)))
+		engine.watch_at = time.tick_add(time.tick_now(), time.Duration(CALLBACK_WATCH_SECONDS * f64(time.Second)))
 		return
 	}
 
@@ -348,7 +348,7 @@ watch_callbacks :: proc(engine: ^Engine) {
 			return
 		}
 
-		engine.watch_at = time.tick_add(engine.watch_at, time.Duration(CALLBACK_WATCH_SECONDS * f64(time.Second)))
+		engine.watch_at = time.tick_add(time.tick_now(), time.Duration(CALLBACK_WATCH_SECONDS * f64(time.Second)))
 		return
 	}
 
@@ -356,7 +356,7 @@ watch_callbacks :: proc(engine: ^Engine) {
 	// one window, so only the second means a hang.
 	engine.silent_watch_count += 1
 	if engine.silent_watch_count < 2 {
-		engine.watch_at = time.tick_add(engine.watch_at, time.Duration(CALLBACK_WATCH_SECONDS * f64(time.Second)))
+		engine.watch_at = time.tick_add(time.tick_now(), time.Duration(CALLBACK_WATCH_SECONDS * f64(time.Second)))
 		return
 	}
 

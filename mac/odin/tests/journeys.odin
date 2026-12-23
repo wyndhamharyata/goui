@@ -27,7 +27,8 @@ open_panel :: proc() {
 	kit.set_input_text(&goui.library.preset_input, "")
 	kit.set_input_text(&goui.library.set_input, "")
 	kit.set_input_text(&goui.library.search_input, "")
-	headless.open(goui.frame, {size = goui.to_panel_config().size})
+	// The headless window stays wide enough for both panel widths; the sheet itself is what changes width.
+	headless.open(goui.frame, {size = {goui.PANEL_WIDE_WIDTH_PT, goui.PANEL_NARROW_HEIGHT_PT}})
 }
 
 close_panel :: proc() {

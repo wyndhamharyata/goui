@@ -240,6 +240,21 @@ set_min_size :: proc(min_size: [2]f32) {
 	)
 }
 
+// Changes the window's content size, keeping its top-right corner where it is.
+set_frame_size :: proc(window: ^Native_Window, size: [2]f32) {
+	if window == nil || window.ns_window == nil do return
+
+	frame := window.ns_window->frame()
+	w := NS.Float(size.x)
+	h := NS.Float(size.y)
+	if frame.size.width == w && frame.size.height == h do return
+
+	right := frame.origin.x + frame.size.width
+	top := frame.origin.y + frame.size.height
+	frame_rect := NS.Rect{NS.Point{right - w, top - h}, NS.Size{w, h}}
+	objc_send(nil, window.ns_window, "setFrame:display:animate:", frame_rect, NS.BOOL(true), NS.BOOL(false))
+}
+
 read_screen_size :: proc() -> [2]f32 {
 	// With no screen, the zoom has no limit.
 	if _headless.is_on do return {1e5, 1e5}

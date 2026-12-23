@@ -97,9 +97,12 @@ text_field :: proc(
 	if box.forced == .None do _follow_input_focus(input, box, signal.is_focused)
 
 	text_look := ui.Style {
-		width     = ui.fill(),
-		font_size = merged.font_size,
+		width      = ui.fill(),
+		font_size  = merged.font_size,
+		text_align = merged.text_align,
+		font_family = merged.font_family,
 	}
+	if merged.text_align == .Center do box.style.justify = .Center
 	shown, marked := _to_shown_line(input, 0, is_focused)
 	shaped := font.shape_text(shown, ui._read_font(text_look))
 	px_per_pt := ui.to_px(1)
@@ -164,7 +167,10 @@ _build_field_line :: proc(
 	px_per_pt: f32,
 	forced: ui.Forced_State,
 ) {
-	line := ui.box("line", {width = ui.fill(), axis = .Y, flags = {.Clip}})
+	// Centred text: the line hugs the text, plus caret room, and the field centres it.
+	line_width := ui.fill()
+	if text_look.text_align == .Center do line_width = ui.points(shaped.size_px.x / px_per_pt + 2)
+	line := ui.box("line", {width = line_width, axis = .Y, flags = {.Clip}})
 	ui.push_parent(line)
 	defer ui.pop_parent()
 

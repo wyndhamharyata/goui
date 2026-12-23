@@ -29,6 +29,9 @@ State :: struct {
 	has_chosen_band:         bool,
 	is_chosen_box_due:       bool,
 	chosen_band:             Band_Ref,
+	frequency_input:         kit.Text_Input,
+	gain_input:              kit.Text_Input,
+	q_input:                 kit.Text_Input,
 	solo_band:               Band_Ref,
 	is_plot_dragging:        bool,
 	is_option_solo:          bool,
@@ -190,10 +193,21 @@ frame :: proc() {
 	// so opening shows the sheet at its settled width, but skips the graph and the spectrum.
 	is_panel_open := app.is_window_open(app.MAIN_WINDOW)
 	tick_panel_width()
+	// The window is only as wide as the sheet needs. It widens at once for Wide, and narrows
+	// after the sheet has walked back, so a settled narrow panel keeps small drawables.
+	if is_panel_open && !platform.is_headless() {
+		want_window_w: f32 = f32(PANEL_WIDE_WIDTH_PT) if state.is_wide || state.panel_width_pt > PANEL_NARROW_WIDTH_PT + 0.5 else f32(PANEL_NARROW_WIDTH_PT)
+		app.set_window_size(app.MAIN_WINDOW, {want_window_w, f32(PANEL_NARROW_HEIGHT_PT)})
+	}
 	build_panel(is_panel_open)
 	if is_panel_open {
 		build_spectrum_bars()
 		plot_state.hovered_layer, plot_state.hovered_layer_next = plot_state.hovered_layer_next, -1
+		plot_state.hovered_channel, plot_state.hovered_channel_next = plot_state.hovered_channel_next, .Both
+		plot_state.hovered_point = plot_state.hovered_point_next
+		plot_state.has_hovered_point = plot_state.has_hovered_point_next
+		plot_state.has_hovered_point_next = false
+		plot_state.is_graph_hovered, plot_state.is_graph_hovered_next = plot_state.is_graph_hovered_next, false
 	}
 
 	if state.is_sound_dirty {
@@ -205,7 +219,8 @@ frame :: proc() {
 	tick_autoeq_fetch()
 	save_pending_state()
 
-	// The panel draws at the screen's rate. The spectrum samples on its own clock and interpolates.
+	// The panel draws at the screen's rate so every 30 Hz step shows, with or without hover.
+	// Frames between steps are identical and skip the present.
 	if is_panel_open && !platform.is_headless() {
 		ui.request_frame()
 	} else if is_panel_open {
@@ -236,8 +251,8 @@ to_panel_config :: proc() -> app.Config {
 	// A resized window shows its new frame a frame before its picture, so only the sheet changes width.
 	return {
 		title = "goui",
-		size = {PANEL_WIDE_WIDTH_PT, height},
-		min_size = {PANEL_WIDE_WIDTH_PT, PANEL_NARROW_HEIGHT_PT},
+		size = {f32(PANEL_WIDE_WIDTH_PT) if platform.is_headless() || state.is_wide else f32(PANEL_NARROW_WIDTH_PT), height},
+		min_size = {f32(PANEL_NARROW_WIDTH_PT), f32(PANEL_NARROW_HEIGHT_PT)},
 		kind = .Status_Panel,
 		is_hidden = true,
 		is_blurred = true,

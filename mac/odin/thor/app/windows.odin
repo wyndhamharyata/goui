@@ -116,6 +116,11 @@ _use_window :: proc(window: ^Window) {
 	dev.is_outlining = window._is_outlining
 }
 
+// Resizes a window, keeping its top-right corner fixed.
+set_window_size :: proc(id: string, size: [2]f32) {
+	if window := _find_window(id); window != nil do platform.set_frame_size(window._platform, size)
+}
+
 _find_window :: proc(id: string) -> ^Window {
 	for window in _windows {
 		if window.id == id && !window._platform.is_closed do return window

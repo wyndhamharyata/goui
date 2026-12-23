@@ -117,11 +117,19 @@ _SOFT_PRESS_OPACITY :: 0x60 / 255.0
 
 // A color from 0xRRGGBBAA.
 to_color :: proc "contextless" (hex: u32) -> [4]f32 {
+	// Six hex digits are RGB with a full alpha, as in 0x8f7bff; eight add the alpha, as in 0x8f7bffff.
+	rgb := hex
+	alpha: u32 = 0xff
+	if hex > 0xffffff {
+		rgb = hex >> 8
+		alpha = hex & 0xff
+	}
+
 	return {
-		f32((hex >> 24) & 0xff) / 255,
-		f32((hex >> 16) & 0xff) / 255,
-		f32((hex >> 8) & 0xff) / 255,
-		f32(hex & 0xff) / 255,
+		f32((rgb >> 16) & 0xff) / 255,
+		f32((rgb >> 8) & 0xff) / 255,
+		f32(rgb & 0xff) / 255,
+		f32(alpha) / 255,
 	}
 }
 

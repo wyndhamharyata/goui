@@ -26,7 +26,7 @@ _Appearance :: struct {
 	using _: NS.Object,
 }
 
-_ATLAS_SIZE_PX :: 1024
+_ATLAS_SIZE_PX :: 512
 _SIZE_STEPS_PER_PIXEL :: 4
 _PADDING_PX :: 1
 _BYTES_PER_PIXEL :: 4

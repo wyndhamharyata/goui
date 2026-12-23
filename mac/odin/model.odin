@@ -20,6 +20,7 @@ LAYER_TINTS := [3][4]f32{
 }
 
 BAND_TYPES := [8]engine.Band_Type{.Peak, .Low_Shelf, .High_Shelf, .Low_Pass, .High_Pass, .Band_Pass, .Notch, .All_Pass}
+BAND_CHANNEL_LABELS := [3]string{"L+R", "L", "R"}
 BAND_TYPE_LABELS := [8]string{"Peak", "Low shelf", "High shelf", "Low pass", "High pass", "Band pass", "Notch", "All pass"}
 
 // Web Audio reads the Q of a low pass or a high pass in dB, so the engine converts it when it plays.
@@ -41,6 +42,7 @@ Band :: struct {
 	frequency_hz: f64,
 	gain_db:      f64,
 	q:            f64,
+	channel:      engine.Band_Channel,
 }
 
 // Where an AutoEQ headphone came from, so its target can be picked again.
@@ -108,7 +110,7 @@ new_config :: proc() -> Config {
 }
 
 to_config_band :: proc(band: Band) -> engine.Band {
-	return {on = band.on, type = band.type, frequency_hz = band.frequency_hz, gain_db = band.gain_db, q = band.q}
+	return {on = band.on, type = band.type, frequency_hz = band.frequency_hz, gain_db = band.gain_db, q = band.q, channel = band.channel}
 }
 
 // Every layer that is on, in the fixed order, then the sliders on top.
@@ -208,10 +210,5 @@ remove_band :: proc(config: ^Config, ref: Band_Ref) {
 	if !ok do return
 
 	slot := &config.layers[int(ref.role)]
-	ordered := make([dynamic]Band, len(slot.layer.bands) - 1, context.temp_allocator)
-	for existing, index in slot.layer.bands {
-		if index == ref.index do continue
-		append(&ordered, existing)
-	}
-	slot.layer.bands = ordered
+	ordered_remove(&slot.layer.bands, ref.index)
 }

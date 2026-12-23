@@ -1,6 +1,7 @@
 package tests
 
 import goui ".."
+import "../engine"
 import "core:encoding/json"
 import "core:os"
 import "core:testing"
@@ -49,4 +50,25 @@ a_stored_panel_opens_on_its_tab_page_and_sound :: proc(t: ^testing.T) {
 	testing.expect(t, has_index_at, "a key the app does not own was dropped from storage.json")
 	testing.expect(t, has_captured, "a key the app does not own was dropped from storage.json")
 
+}
+
+@(test)
+a_left_band_plays_only_on_the_left :: proc(t: ^testing.T) {
+	chain: engine.Chain
+	bands := []engine.Render_Band{{kind = i32(engine.Band_Type.Peak), frequency_hz = 1000, gain_db = 12, q = 1, channel = .Left}}
+	engine.write_chain(&chain, 0, bands, 48_000)
+
+	testing.expect(t, engine.run_chain(&chain, 0, 1) != 1)
+	testing.expect_value(t, engine.run_chain(&chain, 1, 1), 1)
+}
+
+@(test)
+auto_preamp_covers_the_louder_channel_alone :: proc(t: ^testing.T) {
+	bands := []engine.Band{
+		{on = true, type = .Peak, frequency_hz = 1000, gain_db = 6, q = 1, channel = .Left},
+		{on = true, type = .Peak, frequency_hz = 1000, gain_db = -3, q = 1, channel = .Right},
+	}
+	preamp_db := engine.auto_preamp_db(bands)
+
+	testing.expect(t, preamp_db < -5.5 && preamp_db > -6.5, "the preamp did not cover the left channel's +6 dB")
 }

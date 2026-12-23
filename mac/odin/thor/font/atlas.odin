@@ -18,7 +18,7 @@ _Atlas :: struct {
 	row_height: int,
 }
 
-_ATLAS_SIZE :: 4096
+_ATLAS_SIZE :: 1024
 
 // Holds about 900 emoji at 13 points on a 2x screen. The texture waits for the first one.
 _COLOR_ATLAS_SIZE :: 1024

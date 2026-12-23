@@ -22,12 +22,20 @@ Band_Type :: enum i32 {
 	All_Pass  = 7,
 }
 
+// Which channel a band plays on. Left is the tap's first channel, Right its second.
+Band_Channel :: enum i32 {
+	Both  = 0,
+	Left  = 1,
+	Right = 2,
+}
+
 Band :: struct {
 	on:           bool,
 	type:         Band_Type,
 	frequency_hz: f64,
 	gain_db:      f64,
 	q:            f64,
+	channel:      Band_Channel,
 }
 
 Sound :: struct {
@@ -83,14 +91,15 @@ to_render_band :: proc(band: Band) -> (render_band: Render_Band, ok: bool, err: 
 	if band.q <= 0 || math.is_nan(band.q) do return {}, false, "A band needs a Q above 0"
 	if math.is_nan(band.gain_db) do return {}, false, "A band needs a finite gain"
 
-	return {kind = i32(band.type), frequency_hz = band.frequency_hz, gain_db = band.gain_db, q = band.q}, true, ""
+	return {kind = i32(band.type), frequency_hz = band.frequency_hz, gain_db = band.gain_db, q = band.q, channel = band.channel}, true, ""
 }
 
-// The highest boost of the bands, so the preamp can turn the sound down by as much.
+// The highest boost either channel reaches, so the preamp turns the sound down enough for both.
 auto_preamp_db :: proc(bands: []Band) -> f64 {
 	frequencies := make([]f64, SWEEP_POINT_COUNT, context.temp_allocator)
 	magnitudes := make([]f64, SWEEP_POINT_COUNT, context.temp_allocator)
-	totals_db := make([]f64, SWEEP_POINT_COUNT, context.temp_allocator)
+	totals_left := make([]f64, SWEEP_POINT_COUNT, context.temp_allocator)
+	totals_right := make([]f64, SWEEP_POINT_COUNT, context.temp_allocator)
 
 	ratio := FREQUENCY_MAX_HZ / FREQUENCY_MIN_HZ
 	for index in 0 ..< SWEEP_POINT_COUNT {
@@ -105,12 +114,15 @@ auto_preamp_db :: proc(bands: []Band) -> f64 {
 
 		render_band_response(render_band, AUTO_PREAMP_SAMPLE_RATE_HZ, frequencies, magnitudes)
 		for ratio_db, index in magnitudes {
-			totals_db[index] += 20 * math.log10(max(ratio_db, 1e-9))
+			boost_db := 20 * math.log10(max(ratio_db, 1e-9))
+			if band.channel != .Right do totals_left[index] += boost_db
+			if band.channel != .Left do totals_right[index] += boost_db
 		}
 	}
 
 	highest := 0.0
-	for total in totals_db do highest = max(highest, total)
+	for total in totals_left do highest = max(highest, total)
+	for total in totals_right do highest = max(highest, total)
 
 	return 0 - highest
 }

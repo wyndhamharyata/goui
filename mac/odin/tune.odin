@@ -5,7 +5,9 @@ import "core:fmt"
 import "core:math"
 import "core:os"
 import "core:path/filepath"
+import "core:strconv"
 import "core:strings"
+import "engine"
 import "thor/app"
 import "thor/kit"
 import "thor/platform"
@@ -150,6 +152,8 @@ build_layer_table :: proc(role: Layer_Role) {
 build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 	ref := Band_Ref{role, index}
 	is_chosen := ref == state.chosen_band
+	is_point_hovered := plot_state.has_hovered_point && plot_state.hovered_point == ref
+	row_bg := [4]f32{1, 1, 1, 0.10} if is_chosen else ([4]f32{1, 1, 1, 0.06} if is_point_hovered else [4]f32{})
 
 	row := ui.box(
 		fmt.tprintf("band_%d_%d", int(role), index),
@@ -159,13 +163,14 @@ build_band_row :: proc(role: Layer_Role, index: int, band: ^Band) {
 			pointer = .Click,
 			align = .Center,
 			padding = {6, 0, 6, 0},
-			bg = {1, 1, 1, 0.10} if is_chosen else {},
+			bg = row_bg,
 			corner_radius = 4,
 		},
 	)
 	row.label = fmt.tprintf("%s band at %.0f hertz", BAND_TYPE_LABELS[int(band.type)], band.frequency_hz)
 	row.role = .Row
 	if ui.scope(row) {
+		mark_band_hover(ui.current_parent(), ref)
 		if ui.here().is_activated {
 			if is_chosen do drop_band_choice()
 			else do choose_band(ref)
@@ -259,26 +264,26 @@ build_layer_menu :: proc(role: Layer_Role) {
 	}
 
 	if state.tune_menu_role != role || !state.is_tune_menu_open do return
-	if !kit.menu(fmt.tprintf("layer_menu_%d", int(role)), &state.is_tune_menu_open, more.box, ui.points(190)) do return
+	if kit.menu(fmt.tprintf("layer_menu_%d", int(role)), &state.is_tune_menu_open, more.box, ui.points(190)) {
+		save_pick := kit.menu_item("save_new", "Save as new")
+		copy_pick := kit.menu_item("copy_layer", "Copy AutoEQ text")
+		paste_pick := kit.menu_item("paste_layer", "Paste AutoEQ text")
+		import_pick := kit.menu_item("import_layer", "Import file")
+		if save_pick.is_activated {
+			state.tab = "library"
+			library.page = LIBRARY_PAGE_IDS[int(role) + 1]
+			library.is_naming_preset = true
+			library.naming_role = role
+			kit.focus_input(&library.preset_input)
+			mark_storage_dirty()
+		}
+		if copy_pick.is_activated do copy_layer_text(role)
+		if paste_pick.is_activated do paste_layer_text(role)
+		if import_pick.is_activated do import_layer_file(role)
 
-	save_pick := kit.menu_item("save_new", "Save as new")
-	copy_pick := kit.menu_item("copy_layer", "Copy AutoEQ text")
-	paste_pick := kit.menu_item("paste_layer", "Paste AutoEQ text")
-	import_pick := kit.menu_item("import_layer", "Import file")
-	if save_pick.is_activated {
-		state.tab = "library"
-		library.page = LIBRARY_PAGE_IDS[int(role) + 1]
-		library.is_naming_preset = true
-		library.naming_role = role
-		kit.focus_input(&library.preset_input)
-		mark_storage_dirty()
-	}
-	if copy_pick.is_activated do copy_layer_text(role)
-	if paste_pick.is_activated do paste_layer_text(role)
-	if import_pick.is_activated do import_layer_file(role)
-
-	if role == .Ear {
-		if kit.menu_item("measure_ear", "Measure my ear").is_activated do measure_my_ear()
+		if role == .Ear {
+			if kit.menu_item("measure_ear", "Measure my ear").is_activated do measure_my_ear()
+		}
 	}
 }
 
@@ -396,6 +401,7 @@ build_chosen_band_box :: proc() {
 	) {
 		if ui.row("chosen_head", {width = ui.fill(), align = .Center, gap = 6}) {
 			build_type_select(band)
+			build_channel_select(band)
 			ui.box("", {width = ui.fill()})
 
 			is_this_solo := state.is_solo_on && state.solo_band == state.chosen_band
@@ -422,20 +428,31 @@ build_chosen_band_box :: proc() {
 		semitones := f32(12 * math.log2(band.frequency_hz / BAND_FREQUENCY_MIN_HZ))
 		semitone_range := [2]f32{0, f32(12 * math.log2(BAND_FREQUENCY_MAX_HZ / BAND_FREQUENCY_MIN_HZ))}
 		frequency_text := fmt.tprintf("%.0f Hz", band.frequency_hz)
-		if build_band_stepper("frequency", "Frequency", &semitones, semitone_range, frequency_text) {
-			band.frequency_hz = BAND_FREQUENCY_MIN_HZ * math.pow(2, f64(semitones) / 12)
+		is_stepped, typed_hz, is_typed := build_band_stepper("frequency", "Frequency", &semitones, semitone_range, frequency_text, &state.frequency_input, "Hz")
+		if is_stepped do band.frequency_hz = BAND_FREQUENCY_MIN_HZ * math.pow(2, f64(semitones) / 12)
+		if is_typed && typed_hz > 0 {
+			band.frequency_hz = clamp(typed_hz, BAND_FREQUENCY_MIN_HZ, BAND_FREQUENCY_MAX_HZ)
+			mark_sound_dirty()
 		}
 		if band_has_gain(band.type) {
 			gain_db := f32(band.gain_db)
 			gain_text := fmt.tprintf("%+.1f dB", band.gain_db)
 			gain_range := [2]f32{f32(BAND_GAIN_MIN_DB), f32(BAND_GAIN_MAX_DB)}
-			if build_band_stepper("gain", "Gain", &gain_db, gain_range, gain_text, 0.5) do band.gain_db = f64(gain_db)
+			is_gain_stepped, typed_db, is_gain_typed := build_band_stepper("gain", "Gain", &gain_db, gain_range, gain_text, &state.gain_input, "dB", 0.5)
+			if is_gain_stepped do band.gain_db = f64(gain_db)
+			if is_gain_typed {
+				band.gain_db = clamp(typed_db, BAND_GAIN_MIN_DB, BAND_GAIN_MAX_DB)
+				mark_sound_dirty()
+			}
 		}
 		if band_has_q(band.type) {
 			q_steps := f32(math.ln(band.q) / math.ln(Q_STEP_RATIO))
 			q_range := [2]f32{f32(math.ln(BAND_Q_MIN) / math.ln(Q_STEP_RATIO)), f32(math.ln(BAND_Q_MAX) / math.ln(Q_STEP_RATIO))}
-			if build_band_stepper("q", "Q", &q_steps, q_range, fmt.tprintf("%.2f", band.q)) {
-				band.q = math.pow(Q_STEP_RATIO, f64(q_steps))
+			is_q_stepped, typed_q, is_q_typed := build_band_stepper("q", "Q", &q_steps, q_range, fmt.tprintf("%.2f", band.q), &state.q_input, "")
+			if is_q_stepped do band.q = math.pow(Q_STEP_RATIO, f64(q_steps))
+			if is_q_typed && typed_q > 0 {
+				band.q = clamp(typed_q, BAND_Q_MIN, BAND_Q_MAX)
+				mark_sound_dirty()
 			}
 		}
 	}
@@ -456,14 +473,35 @@ build_type_select :: proc(band: ^Band) {
 	}
 }
 
+build_channel_select :: proc(band: ^Band) {
+	channel_id := BAND_CHANNEL_LABELS[int(band.channel)]
+	options := make([]kit.Option, len(BAND_CHANNEL_LABELS), context.temp_allocator)
+	for label, index in BAND_CHANNEL_LABELS do options[index] = {id = label, label = label}
+
+	picker := kit.select("band_channel", &channel_id, options[:], size = .Small)
+	picker.box.label = "Channel"
+	if picker.is_hovered do plot_state.hovered_channel_next = band.channel
+	if picker.is_changed {
+		for label, index in BAND_CHANNEL_LABELS {
+			if label == channel_id do band.channel = engine.Band_Channel(index)
+		}
+		mark_sound_dirty()
+	}
+}
+
 // One label, then the value between its two steps, as one control on the right edge.
-build_band_stepper :: proc(id, label: string, value: ^f32, range: [2]f32, text: string, step: f32 = 1) -> bool {
-	is_changed := false
+// The value also takes typing: Return gives the typed number, with or without its unit.
+build_band_stepper :: proc(id, label: string, value: ^f32, range: [2]f32, text: string, input: ^kit.Text_Input, unit: string, step: f32 = 1) -> (is_changed: bool, typed: f64, is_typed: bool) {
 	if ui.row(fmt.tprintf("step_%s", id), {width = ui.fill(), height = ui.points(24), align = .Center, gap = 8}) {
 		kit.text(label, width = ui.fill(), color = kit.with_opacity(kit.colors.base_content, 0.7))
-		is_changed = kit.stepper(id, label, value, step, range, text = text).is_changed
+		is_changed = kit.stepper(id, label, value, step, range, text = text, input = input).is_changed
 	}
 	if is_changed do mark_sound_dirty()
+	if !input.is_submitted do return
 
-	return is_changed
+	typed_text := strings.trim_space(strings.trim_suffix(strings.trim_space(kit.to_input_text(input)), unit))
+	typed, is_typed = strconv.parse_f64(typed_text)
+	if is_typed && math.is_nan(typed) do is_typed = false
+
+	return
 }

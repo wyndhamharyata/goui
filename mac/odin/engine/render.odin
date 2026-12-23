@@ -24,6 +24,7 @@ Chain :: struct {
 	preamp_linear: f64,
 	band_count:    u32,
 	rows:          [MAX_BAND_COUNT]Biquad_Row,
+	channels:      [MAX_BAND_COUNT]Band_Channel,
 	states:        [MAX_BAND_COUNT][MAX_TAP_CHANNEL_COUNT]Biquad_State,
 }
 
@@ -188,6 +189,7 @@ write_chain :: proc(chain: ^Chain, preamp_db: f64, bands: []Render_Band, sample_
 	chain.band_count = u32(len(bands))
 	for band, index in bands {
 		chain.rows[index] = new_biquad_row(band, sample_rate_hz)
+		chain.channels[index] = band.channel
 	}
 	chain.states = {}
 }
@@ -243,6 +245,8 @@ start_fade_if_published :: proc(state: ^Render_State) {
 run_chain :: proc(chain: ^Chain, channel: u32, sample: f64) -> f64 {
 	result := sample * chain.preamp_linear
 	for band in 0 ..< chain.band_count {
+		if chain.channels[band] == .Left && channel != 0 do continue
+		if chain.channels[band] == .Right && channel != 1 do continue
 		result = run_biquad(&chain.rows[band], &chain.states[band][channel], result)
 	}
 

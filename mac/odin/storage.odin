@@ -24,6 +24,7 @@ Stored_Band :: struct {
 	frequency_hz: f64    `json:"frequencyHz"`,
 	gain_db:      f64    `json:"gainDb"`,
 	q:            f64    `json:"q"`,
+	channel:      string `json:"channel"`,
 }
 
 Stored_Origin :: struct {
@@ -329,6 +330,7 @@ to_bands :: proc(stored: []Stored_Band) -> [dynamic]Band {
 				frequency_hz = clamp(frequency_hz, BAND_FREQUENCY_MIN_HZ, BAND_FREQUENCY_MAX_HZ),
 				gain_db = clamp(entry.gain_db, BAND_GAIN_MIN_DB, BAND_GAIN_MAX_DB),
 				q = clamp(q, BAND_Q_MIN, BAND_Q_MAX),
+				channel = .Left if entry.channel == "L" else .Right if entry.channel == "R" else .Both,
 			},
 		)
 	}
@@ -470,7 +472,7 @@ to_bands_value :: proc(bands: []Band) -> json.Array {
 	values := make(json.Array, len(bands))
 	for band, index in bands {
 		engine_band := to_config_band(band)
-		values[index] = make_band_value(engine_band.on, engine_band.type, engine_band.frequency_hz, engine_band.gain_db, engine_band.q)
+		values[index] = make_band_value(engine_band.on, engine_band.type, engine_band.frequency_hz, engine_band.gain_db, engine_band.q, engine_band.channel)
 	}
 
 	return values
@@ -479,19 +481,20 @@ to_bands_value :: proc(bands: []Band) -> json.Array {
 to_engine_bands_value :: proc(bands: []engine.Band) -> json.Array {
 	values := make(json.Array, len(bands))
 	for band, index in bands {
-		values[index] = make_band_value(band.on, band.type, band.frequency_hz, band.gain_db, band.q)
+		values[index] = make_band_value(band.on, band.type, band.frequency_hz, band.gain_db, band.q, band.channel)
 	}
 
 	return values
 }
 
-make_band_value :: proc(on: bool, kind: engine.Band_Type, frequency_hz, gain_db, q: f64) -> json.Value {
+make_band_value :: proc(on: bool, kind: engine.Band_Type, frequency_hz, gain_db, q: f64, channel: engine.Band_Channel) -> json.Value {
 	object := json.Object{}
 	object["on"] = json.Boolean(on)
 	object["type"] = json.String(STORED_BAND_TYPE_KEYS[int(kind)])
 	object["frequencyHz"] = json.Float(frequency_hz)
 	object["gainDb"] = json.Float(gain_db)
 	object["q"] = json.Float(q)
+	if channel != .Both do object["channel"] = json.String("L" if channel == .Left else "R")
 
 	return object
 }

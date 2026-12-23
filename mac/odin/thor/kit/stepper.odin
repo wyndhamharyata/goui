@@ -17,6 +17,8 @@ stepper :: proc(
 	format := "%.0f",
 	text := "",
 	style: ui.Style = {},
+	// With an input, the value between the steps takes typing. The caller reads input.is_submitted.
+	input: ^Text_Input = nil,
 ) -> ui.Signal {
 	look := ui.Style {
 		width         = ui.points(_STEPPER_WIDTH),
@@ -34,7 +36,7 @@ stepper :: proc(
 	was := value^
 	value_text := text if text != "" else fmt.tprintf(format, value^)
 
-	if signal.is_focused {
+	if signal.is_focused && (input == nil || !input.is_focused) {
 		keyed, _ := _to_keyed_value(value^, step)
 		value^ = keyed
 	}
@@ -42,11 +44,16 @@ stepper :: proc(
 	if ui.scope(box) {
 		lower := fmt.tprintf("Lower %s", label)
 		if button("lower", lower, "minus", variant = .Ghost, size = .Small, is_label_hidden = true).is_activated do value^ -= step
-		ui.box(
-			"value",
-			{width = ui.fill(), font_family = .Mono, font_size = 12, text_align = .Center},
-			value_text,
-		)
+		if input != nil {
+			if !input.is_focused do set_input_text(input, value_text)
+			text_field("value", input, label, variant = .Ghost, size = .Small, style = {width = ui.fill(), height = ui.fill(), font_family = .Mono, font_size = 12, text_align = .Center})
+		} else {
+			ui.box(
+				"value",
+				{width = ui.fill(), font_family = .Mono, font_size = 12, text_align = .Center},
+				value_text,
+			)
+		}
 		raise := fmt.tprintf("Raise %s", label)
 		if button("raise", raise, "plus", variant = .Ghost, size = .Small, is_label_hidden = true).is_activated do value^ += step
 	}

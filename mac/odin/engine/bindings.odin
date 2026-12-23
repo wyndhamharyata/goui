@@ -86,6 +86,7 @@ Render_Band :: struct {
 	frequency_hz: f64,
 	gain_db:      f64,
 	q:            f64,
+	channel:      Band_Channel,
 }
 
 Render_Meters :: struct {
