@@ -79,7 +79,7 @@ open_window :: proc(
 
 	window._target = objc_send(^_Target, objc_send(^_Target, _Target, "alloc"), "init")
 	window.ns_window->setDelegate(cast(^NS.WindowDelegate)window._target)
-	window._display_link = _make_display_link(window.layer, window._target)
+	window._display_link = _make_display_link(window._view, window._target)
 	append(&_state.windows, window)
 
 	_apply_window_size(window)
@@ -256,16 +256,14 @@ _make_metal_view :: proc(layer: ^CA.MetalLayer, content_rect: NS.Rect) -> ^NS.Vi
 	return view
 }
 
-_make_display_link :: proc(layer: ^CA.MetalLayer, target: ^_Target) -> ^Display_Link {
+_make_display_link :: proc(view: ^NS.View, target: ^_Target) -> ^Display_Link {
 	link := objc_send(
 		^Display_Link,
-		objc_send(^Display_Link, Display_Link, "alloc"),
-		"initWithMetalLayer:",
-		layer,
+		view,
+		"displayLinkWithTarget:selector:",
+		target,
+		intrinsics.objc_find_selector("displayLinkFired:"),
 	)
-
-	objc_send(nil, link, "setDelegate:", target)
-	objc_send(nil, link, "setPreferredFrameLatency:", f32(1))
 	objc_send(nil, link, "addToRunLoop:forMode:", NS.RunLoop.mainRunLoop(), NS.RunLoopCommonModes)
 	objc_send(nil, link, "setPaused:", NS.BOOL(true))
 

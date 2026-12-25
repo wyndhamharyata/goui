@@ -114,7 +114,7 @@ _start_platform :: proc "contextless" () {
 	_state.windows.allocator = _state.allocator
 }
 
-@(objc_class = "CAMetalDisplayLink")
+@(objc_class = "CADisplayLink")
 Display_Link :: struct {
 	using _: NS.Object,
 }
@@ -265,13 +265,13 @@ read_screen_size :: proc() -> [2]f32 {
 }
 
 // The window's delegate: AppKit calls these for its frames, keys, size and appearance.
-@(objc_type = _Target, objc_implement, objc_name = "metalDisplayLink", objc_selector = "metalDisplayLink:needsUpdate:")
-_Target_metalDisplayLink :: proc "c" (self: ^_Target, link: NS.id, update: ^NS.Object) {
+@(objc_type = _Target, objc_implement, objc_name = "displayLinkFired", objc_selector = "displayLinkFired:")
+_Target_displayLinkFired :: proc "c" (self: ^_Target, link: NS.id) {
 	context = _state.odin_context
 	window := _find_by_target(self)
 	if window == nil || window.is_closed do return
 
-	window.drawable = objc_send(^CA.MetalDrawable, update, "drawable")
+	window.drawable = window.layer != nil ? window.layer->nextDrawable() : nil
 	_run_frame(window)
 	window.drawable = nil
 }
